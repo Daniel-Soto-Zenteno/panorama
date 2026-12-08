@@ -34,6 +34,20 @@ Prepara una base aparte (`backend/demo.sqlite3`), **desde cero en cada arranque*
 
 Tu base de trabajo (`design.sqlite3`) no se toca. Para volver al estado inicial después de un ensayo, detén el servidor y vuelve a ejecutar `.\iniciar.ps1 -Demo`. El comando `preparar_demo` solo corre con `DEBUG=True`, porque crea cuentas con una contraseña conocida.
 
+### Ver la página en celulares
+
+```powershell
+.\iniciar.ps1 -Demo -EnRed
+```
+
+`-EnRed` (combinable con `-Demo` o `-ConEjemplos`) abre el servidor a la red local y muestra la dirección para el celular, por ejemplo `http://192.168.1.10:8011`. Cualquier celular conectado a **la misma red** que el computador puede abrirla, varios a la vez. La IP se detecta en cada arranque y solo se permite mientras corre el script.
+
+- Conecta el computador a la red (o activa la zona wifi) **antes** de ejecutar el script.
+- La primera vez Windows pregunta por el firewall: permite el acceso en **redes privadas**. Si el script advierte que la red es Pública, cámbiala a Privada en Configuración → Red e Internet → propiedades de la red.
+- «Cerca de mí» no funciona desde el celular: los navegadores solo entregan la ubicación con https. La página lo explica al pulsarlo; muéstralo desde el computador.
+- Úsalo solo en redes de confianza: cualquiera en la red puede abrir la página, y las cuentas de demostración tienen una contraseña conocida.
+- **En la sala o en redes de instituciones** suele estar activado el aislamiento de clientes: los equipos navegan, pero no se ven entre sí, y el celular no carga la página. Plan B: conectar el computador y los celulares a la zona wifi de un celular, o activar la zona con cobertura inalámbrica de Windows (Configuración → Red e Internet) y conectar los celulares a ella. Pruébalo antes del día de la presentación. Sin internet solo falta el fondo del mapa.
+
 Si prefieres ejecutar los pasos manualmente:
 
 ```powershell
@@ -91,7 +105,7 @@ Las dependencias usan Django 6.1.3; requirements-local.txt y backend/requirement
 .\.venv\Scripts\python.exe backend/manage.py check --settings=config.settings_local
 ```
 
-46 pruebas: 40 de integración del servidor y 6 de interfaz con navegador. Véase [VALIDACION.md](VALIDACION.md), que relaciona cada criterio del proyecto con sus pruebas. En cada push, GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) ejecuta la suite con SQLite en Python 3.12 y 3.14 y con PostgreSQL 18, corre las pruebas de interfaz con Chromium, revisa que no falten migraciones y verifica la sintaxis del JavaScript.
+50 pruebas: 43 de integración del servidor y 7 de interfaz con navegador. Véase [VALIDACION.md](VALIDACION.md), que relaciona cada criterio del proyecto con sus pruebas. En cada push, GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) ejecuta la suite con SQLite en Python 3.12 y 3.14 y con PostgreSQL 18, corre las pruebas de interfaz con Chromium, revisa que no falten migraciones y verifica la sintaxis del JavaScript.
 
 ### Pruebas de interfaz
 

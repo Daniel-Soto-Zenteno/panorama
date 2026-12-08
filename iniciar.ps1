@@ -1,10 +1,30 @@
-﻿param([switch]$ConEjemplos, [switch]$Demo, [int]$Puerto = 8011)
+﻿param([switch]$ConEjemplos, [switch]$Demo, [switch]$EnRed, [int]$Puerto = 8011)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 # -Demo usa una base aparte, creada desde cero en cada arranque: los ensayos no tocan design.sqlite3.
 $baseAnterior = $env:PANORAMA_SQLITE
+$hostsAnterior = $env:PANORAMA_HOSTS
 $env:PANORAMA_SQLITE = if ($Demo) { 'demo.sqlite3' } else { 'design.sqlite3' }
+$env:PANORAMA_HOSTS = ''
+$escucha = '127.0.0.1'
 try {
+    # -EnRed abre el servidor a la red local (wifi o zona wifi) para verlo desde celulares.
+    # Las IP se detectan en cada arranque y solo valen mientras corre este script.
+    if ($EnRed) {
+        $redes = @(Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred -ErrorAction SilentlyContinue |
+            Where-Object {
+                $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and
+                $_.InterfaceAlias -notmatch 'vEthernet|Loopback|Bluetooth|VirtualBox|VMware'
+            })
+        if ($redes.Count -eq 0) {
+            throw 'No se encontró una red. Conecta el computador al wifi o a la zona wifi (o activa la zona con cobertura inalámbrica de Windows) y vuelve a ejecutar el script.'
+        }
+        $env:PANORAMA_HOSTS = ($redes | ForEach-Object { $_.IPAddress }) -join ','
+        $escucha = '0.0.0.0'
+        $aliasRedes = $redes | ForEach-Object { $_.InterfaceAlias }
+        $publicas = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue |
+            Where-Object { $_.NetworkCategory -eq 'Public' -and $aliasRedes -contains $_.InterfaceAlias })
+    }
     $pythonPanorama = Join-Path $PSScriptRoot '.venv/Scripts/python.exe'
     if (-not (Test-Path -LiteralPath $pythonPanorama)) {
         py -3 -m venv .venv
@@ -32,12 +52,23 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'No se pudieron cargar los ejemplos.' }
     }
     Write-Host "Panorama: http://127.0.0.1:$Puerto"
+    if ($EnRed) {
+        Write-Host 'Desde un celular conectado a la misma red, abre:'
+        foreach ($red in $redes) { Write-Host "  http://$($red.IPAddress):$Puerto   ($($red.InterfaceAlias))" }
+        Write-Host 'Si Windows pregunta por el firewall, permite el acceso en redes privadas.'
+        Write-Host '«Cerca de mí» no funciona desde el celular: el navegador exige https para la ubicación.'
+        Write-Host 'Usa -EnRed solo en redes de confianza: cualquiera en la red puede abrir la página.'
+        foreach ($red in $publicas) {
+            Write-Warning "La red '$($red.Name)' está marcada como Pública y el firewall puede bloquear a los celulares. Cámbiala a Privada en Configuración > Red e Internet."
+        }
+    }
     if ($Demo) {
         Write-Host 'Modo demostración: base demo.sqlite3, recreada en cada arranque. Ctrl+C detiene el servidor.'
     } else {
         Write-Host 'Ctrl+C detiene el servidor. No se crean cuentas por defecto.'
     }
-    & $pythonPanorama backend/manage.py runserver "127.0.0.1:$Puerto" --settings=config.settings_local --noreload
+    & $pythonPanorama backend/manage.py runserver "$($escucha):$Puerto" --settings=config.settings_local --noreload
 } finally {
     $env:PANORAMA_SQLITE = $baseAnterior
+    $env:PANORAMA_HOSTS = $hostsAnterior
 }

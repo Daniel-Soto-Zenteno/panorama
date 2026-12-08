@@ -115,7 +115,7 @@ class BrowserTests(StaticLiveServerTestCase):
         self.assertEqual(self.errors, [], 'Errores de JavaScript en la página')
         self.assertEqual(self.external, [], 'La página pidió recursos de internet')
 
-    def open(self, mobile=False):
+    def open(self, mobile=False, secure=True):
         options = dict(locale='es-CL', timezone_id='America/Santiago')
         if mobile:
             options.update(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
@@ -124,6 +124,9 @@ class BrowserTests(StaticLiveServerTestCase):
         context = self.browser.new_context(**options)
         self.contexts.append(context)
         context.route('**/*', self.offline)
+        if not secure:
+            # Como un celular que entra por la IP de la red local (http): sin contexto seguro.
+            context.add_init_script("Object.defineProperty(window, 'isSecureContext', {get: () => false})")
         page = context.new_page()
         page.on('pageerror', lambda e: self.errors.append(str(e)))
         page.goto(self.live_server_url + '/')
@@ -304,6 +307,13 @@ class BrowserTests(StaticLiveServerTestCase):
         page.reload()
         expect(page.locator('#map-legend .legend-item')).to_have_count(4)
         expect(page.locator('#toast')).to_be_hidden()
+
+    def test_nearby_explains_it_needs_https_over_local_network(self):
+        page = self.open(secure=False)
+        page.locator('#map-locate').click()
+        expect(page.locator('#toast')).to_contain_text('necesita una conexión segura (https)')
+        expect(page.locator('#map-locate')).to_be_enabled()
+        expect(page.locator('#radius-origin')).to_have_text('Centro de la ciudad')
 
     def test_demo_accounts_cover_the_presentation(self):
         from .management.commands.preparar_demo import DEMO_PASSWORD, PENDING_COMMUNITY, PENDING_POST

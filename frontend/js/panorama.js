@@ -730,6 +730,11 @@
       notify("Conéctate a internet para abrir el mapa.");
       return;
     }
+    // Los navegadores solo entregan la ubicación con https o localhost (no por la red local).
+    if (!window.isSecureContext) {
+      notify("«Cerca de mí» necesita una conexión segura (https). Abre la página desde el computador.");
+      return;
+    }
     if (!navigator.geolocation) {
       notify("Tu navegador no permite obtener tu ubicación.");
       return;

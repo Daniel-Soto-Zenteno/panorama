@@ -15,6 +15,7 @@ for key in ('DB_NAME', 'DB_USER', 'DB_PASSWORD'):
     os.environ.setdefault(key, 'unused')
 
 from .settings import *  # noqa: F403
+from .red import hosts_de_red
 
 DEBUG = True
 # El entorno local corre sobre http: sin cookies seguras, redirección ni HSTS.
@@ -22,7 +23,8 @@ SECURE_COOKIES = SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = False
 SECURE_SSL_REDIRECT = False
 SECURE_HSTS_SECONDS = 0
 DESIGN_PREVIEW = False
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'testserver']
+# PANORAMA_HOSTS lo fija iniciar.ps1 -EnRed solo mientras corre, para abrir la página desde un celular.
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'testserver', *hosts_de_red(os.environ.get('PANORAMA_HOSTS'))]
 # PANORAMA_SQLITE elige otro archivo dentro de backend/ (iniciar.ps1 -Demo usa demo.sqlite3).
 SQLITE_NAME = Path(os.environ.get('PANORAMA_SQLITE') or 'design.sqlite3').name
 DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': BASE_DIR / SQLITE_NAME}}
