@@ -96,6 +96,7 @@
             <option value="all">Cualquier fecha</option>
             <option value="today">Hoy</option>
             <option value="weekend">Este fin de semana</option>
+            <option value="week">Próximos 7 días</option>
             <option value="permanent">Lugares de encuentro</option>
           </select></label
         ><label
@@ -109,6 +110,13 @@
       </div>
       <div class="map-actions">
         <button id="map-fit"><i data-icon="locate"></i>Ver toda la zona</button
+        ><button
+          id="map-locate"
+          class="icon-button"
+          aria-label="Cerca de mí: mostrar tu ubicación"
+          title="Cerca de mí"
+        >
+          <i data-icon="target"></i></button
         ><button
           id="map-style"
           class="style-toggle icon-button"
@@ -128,13 +136,19 @@
         <i data-icon="search"></i>Buscar en esta zona
       </button>
       <div class="map-bottom">
-        <p id="zoom-caption" class="zoom-caption">
-          Acerca el mapa para ver más publicaciones
+        <p id="zoom-caption" class="zoom-caption" role="status">
+          Cargando el mapa…
         </p>
-        <div class="map-legend">
-          <span><i class="legend-dot filled"></i>Destacadas</span
-          ><span><i class="legend-dot"></i>Al acercarte</span>
-        </div>
+        <div
+          class="map-legend"
+          id="map-legend"
+          role="group"
+          aria-label="Categorías del mapa"
+        ></div>
+        <p class="map-hint">
+          Mantén presionado o haz clic derecho en el mapa para publicar en ese
+          punto
+        </p>
       </div>
       <section class="feed" id="feed" aria-label="Publicaciones y comunidades">
         <div class="feed-handle" aria-hidden="true"></div>
@@ -209,9 +223,9 @@
       </div>
       <div id="filter-sections"></div>
       <div class="filter-section filter-radius">
-        <h3>Distancia desde Puerto Montt</h3>
+        <h3 id="radius-title">Distancia desde Puerto Montt</h3>
         <label for="filter-radius"
-          ><span>Centro de la ciudad</span
+          ><span id="radius-origin">Centro de la ciudad</span
           ><output id="radius-output">Sin límite</output></label
         ><input
           id="filter-radius"
@@ -220,7 +234,7 @@
           max="30"
           step="5"
           value="0"
-        /><small
+        /><small id="radius-help"
           >Distancia en línea recta desde el centro de Puerto Montt</small
         >
       </div>
@@ -320,7 +334,32 @@
         <input type="hidden" id="post-lat" /><input
           type="hidden"
           id="post-lng"
-        /><label
+        />
+        <div class="form-row">
+          <label
+            >Lugar o dirección<input
+              id="post-place"
+              maxlength="150"
+              placeholder="Por ejemplo: Costanera, frente al muelle" /></label
+          ><label
+            >Precio<select id="post-price-mode">
+              <option value="unknown">Por confirmar</option>
+              <option value="free">Gratis</option>
+              <option value="paid">Con valor</option>
+            </select></label
+          >
+        </div>
+        <label id="post-price-label" hidden
+          >Valor en pesos<input
+            id="post-price"
+            type="number"
+            min="1"
+            max="10000000"
+            step="1"
+            inputmode="numeric"
+            placeholder="Por ejemplo: 5000"
+        /></label
+        ><label
           ><span class="upload-label"
             >Imagen opcional<button
               class="text-button"

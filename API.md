@@ -27,7 +27,7 @@ Rutas del mismo origen que la página. Respuestas JSON salvo GET de una imagen. 
 
 ## Publicaciones
 
-Se mantiene el contrato original: title, category, zone, lat, lng, all_year, schedule, date, description y featured. Se agregan community_id (nulo para independiente), kind (event/place), pace (active/calm), place, status y remove_image. El contenido devuelto incluye autor, nombre visible, permisos de edición, número de comentarios, fecha de creación e image_url cuando existe una imagen.
+Se mantiene el contrato original: title, category, zone, lat, lng, all_year, schedule, date, description y featured. Se agregan community_id (nulo para independiente), kind (event/place), pace (active/calm), place, price, status y remove_image. `price` es un entero en pesos chilenos entre 0 y 10000000: `0` significa gratis y `null` (o ausente al crear) significa precio por confirmar. El contenido devuelto incluye autor, nombre visible, permisos de edición, número de comentarios, fecha de creación e image_url cuando existe una imagen.
 
 Categorías del backend: Deportes, Cultura, Ferias y Comunidad, Aire libre. Ciudades: puerto-montt y puerto-varas. El frontend adapta esos valores a sus nombres visuales. Un evento puede usar fecha o ser recurrente mediante all_year y schedule. Un lugar de encuentro usa kind=place y all_year=true.
 

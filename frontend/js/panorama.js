@@ -2,10 +2,10 @@
   "use strict";
   const $ = (id) => document.getElementById(id),
     CATEGORIES = {
-      sport: { name: "Deportes", icon: "sport" },
-      outdoor: { name: "Aire libre", icon: "tree" },
-      culture: { name: "Arte y cultura", icon: "culture" },
-      local: { name: "Ferias y barrio", icon: "market" },
+      sport: { name: "Deportes", icon: "sport", color: "#b4502c" },
+      outdoor: { name: "Aire libre", icon: "tree", color: "#2f6f4a" },
+      culture: { name: "Arte y cultura", icon: "culture", color: "#6d4a99" },
+      local: { name: "Ferias y barrio", icon: "market", color: "#8a6110" },
     };
   const PATHS = {
     search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
@@ -33,6 +33,9 @@
       '<path d="M3 6h7M14 6h7M3 12h3M10 12h11M3 18h10M17 18h4"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>',
     locate:
       '<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+    target:
+      '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/>',
+    route: '<path d="M3 11 21 3l-8 18-2-8-8-2Z"/>',
     layers:
       '<path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
@@ -166,6 +169,8 @@
       place:
         a.place ||
         (a.zone === "puerto-varas" ? "Puerto Varas" : "Puerto Montt"),
+      placeText: a.place || "",
+      price: typeof a.price === "number" ? a.price : null,
       kind: a.kind || "event",
       allYear: a.all_year,
       pace: a.pace || "calm",
@@ -254,6 +259,7 @@
     date: "all",
     pace: "all",
     scope: "all",
+    price: "all",
     radius: 0,
     area: false,
   };
@@ -261,7 +267,67 @@
     layer,
     markers = new Map(),
     mapRows = [],
-    silentMap = false;
+    silentMap = false,
+    userPos = null,
+    userLayer = null;
+  const CENTERS = {
+    montt: { lat: -41.4718, lng: -72.9369 },
+    varas: { lat: -41.3195, lng: -72.9854 },
+  };
+  const CLP = new Intl.NumberFormat("es-CL", {
+    style: "currency",
+    currency: "CLP",
+    maximumFractionDigits: 0,
+  });
+  function plural(n, one, many) {
+    return n + " " + (n === 1 ? one : many);
+  }
+  function startOfDay(value) {
+    const d = new Date(value);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+  // Días entre hoy y la fecha del evento; null si no tiene fecha concreta.
+  function daysUntil(p) {
+    if (p.kind === "place" || p.allYear || !p.date) return null;
+    return Math.round(
+      (startOfDay(p.date) - startOfDay(new Date())) / 86400000,
+    );
+  }
+  function isPast(p) {
+    const n = daysUntil(p);
+    return n !== null && n < 0;
+  }
+  function whenBadge(p) {
+    const n = daysUntil(p);
+    if (n === null) return null;
+    if (n < 0) return ["Ya pasó", "past"];
+    if (n === 0) return ["Hoy", "today"];
+    if (n === 1) return ["Mañana", "soon"];
+    return ["Faltan " + n + " días", n <= 7 ? "soon" : ""];
+  }
+  function priceLabel(p) {
+    if (p.price === null)
+      return p.kind === "place" ? null : "Precio por confirmar";
+    return p.price === 0 ? "Gratis" : CLP.format(p.price);
+  }
+  function badges(p) {
+    const wrap = el("span", "badges"),
+      when = whenBadge(p),
+      price = priceLabel(p);
+    if (when) wrap.append(el("span", "badge when " + when[1], when[0]));
+    if (price)
+      wrap.append(el("span", "badge" + (p.price === 0 ? " free" : ""), price));
+    return wrap;
+  }
+  function pinColor(p) {
+    return CATEGORIES[p.category]?.color || "#356348";
+  }
+  function nearestCity(lat, lng) {
+    return distance(lat, lng, CENTERS.varas) < distance(lat, lng, CENTERS.montt)
+      ? "varas"
+      : "montt";
+  }
   function cityLabel(city) {
     return city === "varas" ? "Puerto Varas" : "Puerto Montt";
   }
@@ -295,23 +361,27 @@
       }).format(d)
     );
   }
-  function distance(lat, lng) {
+  // Distancia en km (haversine) desde el origen: tu ubicación o el centro de Puerto Montt.
+  function distance(lat, lng, from = userPos || CENTERS.montt) {
     const r = (x) => (x * Math.PI) / 180,
       a =
-        Math.sin(r(lat + 41.4718) / 2) ** 2 +
-        Math.cos(r(-41.4718)) *
+        Math.sin(r(lat - from.lat) / 2) ** 2 +
+        Math.cos(r(from.lat)) *
           Math.cos(r(lat)) *
-          Math.sin(r(lng + 72.9369) / 2) ** 2;
+          Math.sin(r(lng - from.lng) / 2) ** 2;
     return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
-  function matches(p) {
+  function matches(p, ignoreCategory = false) {
     if (!visible(p)) return false;
     if (view === "saved" && !db.saved.includes(p.id)) return false;
     if (view === "mine" && p.owner !== "local") return false;
     if (communityId && p.community !== communityId) return false;
     if (
       (filters.city !== "all" && p.city !== filters.city) ||
-      (filters.category !== "all" && p.category !== filters.category) ||
+      (!ignoreCategory &&
+        filters.category !== "all" &&
+        p.category !== filters.category) ||
+      (filters.price === "free" && p.price !== 0) ||
       (filters.pace !== "all" && p.pace !== filters.pace)
     )
       return false;
@@ -339,6 +409,10 @@
     if (filters.area && map && !map.getBounds().contains([p.lat, p.lng]))
       return false;
     if (filters.date === "permanent" && p.kind !== "place") return false;
+    if (filters.date === "week") {
+      const n = daysUntil(p);
+      if (n === null || n < 0 || n > 7) return false;
+    }
     if (filters.date === "today" || filters.date === "weekend") {
       if (!p.date || p.kind === "place") return false;
       const start = new Date();
@@ -359,7 +433,7 @@
     return true;
   }
   function filtered() {
-    const rows = db.posts.filter(matches),
+    const rows = db.posts.filter((p) => matches(p)),
       sort = $("sort").value;
     return rows.sort(
       sort === "recent"
@@ -400,48 +474,188 @@
     L.control.zoom({ position: "bottomright" }).addTo(map);
     L.control.scale({ imperial: false, position: "bottomright" }).addTo(map);
     layer = L.layerGroup().addTo(map);
-    if (matchMedia("(min-width:681px)").matches)
-      map.panBy([-$("feed").getBoundingClientRect().width / 2, 0], {
-        animate: false,
-      });
     map.on("zoomend", drawMarkers);
     map.on("moveend", () => {
       if (!silentMap && !picking) $("search-area").hidden = false;
     });
+    // Desplazamiento inicial para dejar espacio al panel lateral (no es un movimiento del usuario).
+    if (matchMedia("(min-width:681px)").matches) {
+      silentMap = true;
+      map.panBy([-$("feed").getBoundingClientRect().width / 2, 0], {
+        animate: false,
+      });
+      silentMap = false;
+    }
     map.on("click", (e) => {
       if (!picking) return;
       $("post-lat").value = e.latlng.lat.toFixed(5);
       $("post-lng").value = e.latlng.lng.toFixed(5);
+      if (!$("post-id").value)
+        $("post-city").value = nearestCity(e.latlng.lat, e.latlng.lng);
       updateLocationText();
       endPicking();
+    });
+    // Clic derecho o mantener presionado: proponer una publicación en ese punto.
+    map.on("contextmenu", (e) => {
+      if (picking) return;
+      L.popup({
+        className: "pin-popup",
+        maxWidth: 260,
+        offset: [0, -4],
+        ...popupPadding(),
+      })
+        .setLatLng(e.latlng)
+        .setContent(newPinCard(e.latlng))
+        .openOn(map);
+    });
+  }
+  // Mantiene la tarjeta emergente visible bajo la barra de filtros y fuera del panel lateral.
+  function popupPadding() {
+    const desktop = matchMedia("(min-width:681px)").matches,
+      feedOpen = !document.body.classList.contains("feed-collapsed");
+    return {
+      autoPanPaddingTopLeft: [
+        desktop && feedOpen ? $("feed").getBoundingClientRect().width + 40 : 16,
+        desktop ? 150 : 190,
+      ],
+      autoPanPaddingBottomRight: [desktop ? 80 : 16, desktop ? 140 : 120],
+    };
+  }
+  function newPinCard(latlng) {
+    const card = el("div", "popup-card");
+    card.append(
+      el("strong", "popup-title", "¿Pasa algo aquí?"),
+      el(
+        "p",
+        "popup-coords",
+        cityLabel(nearestCity(latlng.lat, latlng.lng)) +
+          " · " +
+          latlng.lat.toFixed(4) +
+          ", " +
+          latlng.lng.toFixed(4),
+      ),
+    );
+    const actions = el("div", "popup-actions");
+    actions.append(
+      btn("Publicar en este punto", "plus", "small primary", () => {
+        map.closePopup();
+        withProfile(() =>
+          openComposer(null, { lat: latlng.lat, lng: latlng.lng }),
+        );
+      }),
+    );
+    card.append(actions);
+    return card;
+  }
+  function popupCard(p) {
+    const card = el("div", "popup-card"),
+      category = el(
+        "span",
+        "popup-category",
+        CATEGORIES[p.category]?.name || "Comunidad",
+      );
+    category.style.setProperty("--pin", pinColor(p));
+    card.append(category, el("strong", "popup-title", p.title), badges(p));
+    if (p.featured) {
+      const star = el("span", "featured-tag");
+      star.append(icon("star"), document.createTextNode("Destacada"));
+      card.querySelector(".badges").prepend(star);
+    }
+    card.append(
+      fact("pin", p.place || cityLabel(p.city), "popup-fact"),
+      fact("clock", schedule(p), "popup-fact"),
+    );
+    const actions = el("div", "popup-actions"),
+      route = el("a", "popup-route");
+    route.href =
+      "https://www.openstreetmap.org/directions?route=%3B" +
+      p.lat +
+      "%2C" +
+      p.lng;
+    route.target = "_blank";
+    route.rel = "noopener noreferrer";
+    route.append(icon("route"), document.createTextNode("Cómo llegar"));
+    actions.append(
+      btn("Ver detalle", null, "small primary", () => {
+        map.closePopup();
+        openDetail(p.id);
+      }),
+      route,
+    );
+    card.append(actions);
+    return card;
+  }
+  // Leyenda por categoría con conteo; al pulsarla filtra el mapa y la lista.
+  function renderLegend() {
+    const legend = $("map-legend");
+    legend.replaceChildren();
+    Object.entries(CATEGORIES).forEach(([id, c]) => {
+      const n = db.posts.filter(
+          (p) =>
+            p.status === "published" &&
+            !isPast(p) &&
+            p.category === id &&
+            matches(p, true),
+        ).length,
+        active = filters.category === id,
+        b = btn("", null, "legend-item", () => {
+          filters.category = active ? "all" : id;
+          closeDetail();
+          render();
+        }),
+        dot = el("i", "legend-dot");
+      dot.style.background = c.color;
+      b.append(dot, document.createTextNode(c.name), el("span", "legend-count", n));
+      b.setAttribute("aria-pressed", String(active));
+      b.title = active ? "Quitar filtro" : "Ver solo " + c.name;
+      legend.append(b);
     });
   }
   function drawMarkers() {
     if (!map) return;
     layer.clearLayers();
     markers.clear();
-    const near = map.getZoom() >= 15;
-    $("zoom-caption").textContent = near
-      ? "Ahora ves también las publicaciones sin destacar"
-      : "Acerca el mapa para ver más publicaciones";
-    const clusters = [];
-    mapRows
-      .filter((p) => p.status === "published" && (p.featured || near))
+    const rows = mapRows.filter((p) => p.status === "published" && !isPast(p)),
+      today = rows.filter((p) => daysUntil(p) === 0).length,
+      zoom = map.getZoom();
+    $("zoom-caption").textContent = rows.length
+      ? plural(rows.length, "panorama", "panoramas") +
+        " en el mapa" +
+        (today ? " · " + today + " hoy" : "")
+      : "Sin panoramas en el mapa con estos filtros";
+    // Agrupa los pines cuyas cajas en pantalla se tocarían (las destacadas son etiquetas anchas).
+    // Las destacadas van primero para que queden como pin propio si no chocan con nada.
+    const box = (p) => {
+        const pt = map.latLngToContainerPoint([p.lat, p.lng]);
+        return p.featured
+          ? [pt.x - 16, pt.y - 18, pt.x + 158, pt.y + 18]
+          : [pt.x - 14, pt.y - 14, pt.x + 14, pt.y + 14];
+      },
+      touch = (a, b) =>
+        a[0] < b[2] + 6 && b[0] < a[2] + 6 && a[1] < b[3] + 6 && b[1] < a[3] + 6,
+      clusters = [];
+    [...rows]
+      .sort((a, b) => Number(b.featured) - Number(a.featured))
       .forEach((p) => {
-        const point = map.latLngToContainerPoint([p.lat, p.lng]);
-        const cluster =
-          map.getZoom() < 16
-            ? clusters.find((c) => c.point.distanceTo(point) < 52)
-            : null;
-        if (cluster) cluster.posts.push(p);
-        else clusters.push({ point, posts: [p] });
+        const b = box(p),
+          cluster =
+            zoom < 17 ? clusters.find((c) => c.boxes.some((x) => touch(x, b))) : null;
+        if (cluster) {
+          cluster.posts.push(p);
+          cluster.boxes.push(b);
+        } else clusters.push({ posts: [p], boxes: [b] });
       });
     clusters.forEach((c) => {
       const p = c.posts[0];
       if (c.posts.length > 1) {
-        const face = el("span", "pin-cluster", c.posts.length);
-        const m = L.marker([p.lat, p.lng], {
-          title: c.posts.length + " publicaciones, acercar",
+        const lat = c.posts.reduce((s, x) => s + x.lat, 0) / c.posts.length,
+          lng = c.posts.reduce((s, x) => s + x.lng, 0) / c.posts.length,
+          face = el("span", "pin-cluster", c.posts.length);
+        if (c.posts.some((x) => daysUntil(x) === 0))
+          face.classList.add("is-today");
+        if (c.posts.some((x) => x.featured)) face.classList.add("has-featured");
+        const m = L.marker([lat, lng], {
+          title: c.posts.length + " panoramas, acercar",
           icon: L.divIcon({
             className: "map-pin",
             html: face.outerHTML,
@@ -452,23 +666,32 @@
         m.on("click", () =>
           map.fitBounds(
             c.posts.map((p) => [p.lat, p.lng]),
-            { padding: [80, 80], maxZoom: 17 },
+            { ...mapPadding(), maxZoom: 17 },
           ),
         );
         return;
       }
-      const face = el("span", p.featured ? "pin-featured" : "pin-compact");
+      const isToday = daysUntil(p) === 0,
+        face = el(
+          "span",
+          (p.featured ? "pin-featured" : "pin-compact") +
+            (isToday ? " is-today" : ""),
+        );
+      face.style.setProperty("--pin", pinColor(p));
       if (p.featured) {
         const symbol = el("span", "pin-symbol");
         symbol.append(icon(categoryIcon(p.category)));
         face.append(
           symbol,
-          document.createTextNode(p.short || p.title.slice(0, 28)),
+          document.createTextNode(
+            (isToday ? "Hoy · " : "") + (p.short || p.title.slice(0, 28)),
+          ),
         );
       } else face.append(icon(categoryIcon(p.category)));
       const m = L.marker([p.lat, p.lng], {
         title: p.title,
         alt: p.title,
+        riseOnHover: true,
         icon: L.divIcon({
           className: "map-pin",
           html: face.outerHTML,
@@ -476,11 +699,89 @@
           iconAnchor: p.featured ? [16, 18] : [14, 14],
         }),
       }).addTo(layer);
-      m.on("click", () => openDetail(p.id));
-      m.bindTooltip(p.title, { direction: "top", offset: [0, -20] });
+      m.bindPopup(() => popupCard(p), {
+        className: "pin-popup",
+        maxWidth: 280,
+        minWidth: 220,
+        offset: p.featured ? [70, -14] : [0, -10],
+        ...popupPadding(),
+      });
+      m.on("popupopen", () => highlight(p.id));
+      m.on("popupclose", () => highlight(detailId));
       markers.set(p.id, m);
     });
     highlight(detailId);
+  }
+  function locateUser() {
+    if (!map) {
+      notify("Conéctate a internet para abrir el mapa.");
+      return;
+    }
+    if (!navigator.geolocation) {
+      notify("Tu navegador no permite obtener tu ubicación.");
+      return;
+    }
+    const b = $("map-locate");
+    b.disabled = true;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        b.disabled = false;
+        const here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        // Lejos de la zona no tiene sentido centrar el mapa ni medir distancias desde ahí.
+        if (distance(here.lat, here.lng, CENTERS.montt) > 80) {
+          notify(
+            "Tu ubicación está lejos de Puerto Montt y Puerto Varas. Seguimos midiendo desde Puerto Montt.",
+          );
+          return;
+        }
+        userPos = here;
+        userLayer?.remove();
+        userLayer = L.layerGroup([
+          L.circle([here.lat, here.lng], {
+            radius: Math.min(pos.coords.accuracy || 0, 1500),
+            className: "user-accuracy",
+            interactive: false,
+          }),
+          L.marker([here.lat, here.lng], {
+            title: "Tu ubicación",
+            keyboard: false,
+            icon: L.divIcon({
+              className: "map-pin",
+              html: '<span class="pin-user"></span>',
+              iconSize: [18, 18],
+              iconAnchor: [9, 9],
+            }),
+          }),
+        ]).addTo(map);
+        silentMap = true;
+        map.setView([here.lat, here.lng], 14, { animate: false });
+        silentMap = false;
+        b.setAttribute("aria-pressed", "true");
+        syncRadiusText();
+        render();
+        notify("Mostrando panoramas cerca de ti");
+      },
+      (err) => {
+        b.disabled = false;
+        notify(
+          err.code === 1
+            ? "No diste permiso para usar tu ubicación."
+            : "No pudimos obtener tu ubicación. Vuelve a intentarlo.",
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  }
+  function syncRadiusText() {
+    $("radius-title").textContent = userPos
+      ? "Distancia desde tu ubicación"
+      : "Distancia desde Puerto Montt";
+    $("radius-origin").textContent = userPos
+      ? "Tu ubicación"
+      : "Centro de la ciudad";
+    $("radius-help").textContent = userPos
+      ? "Distancia en línea recta desde donde estás"
+      : "Distancia en línea recta desde el centro de Puerto Montt";
   }
   function highlight(id) {
     markers.forEach((m, key) => {
@@ -506,27 +807,30 @@
     silentMap = false;
     highlight(p.id);
   }
+  // Margen para encuadrar puntos sin que queden bajo el panel lateral (escritorio) o la lista (móvil).
+  function mapPadding() {
+    const desktop = matchMedia("(min-width:681px)").matches,
+      feedOpen = !document.body.classList.contains("feed-collapsed");
+    return {
+      paddingTopLeft: desktop
+        ? [(feedOpen ? $("feed").getBoundingClientRect().width : 0) + 72, 108]
+        : [36, 100],
+      paddingBottomRight: desktop
+        ? [88, 90]
+        : [36, Math.round(map.getSize().y * (feedOpen ? 0.55 : 0.2))],
+    };
+  }
   function fitMap() {
     if (!map) return;
-    const rows = mapRows.filter((p) => p.status === "published");
+    const rows = mapRows.filter((p) => p.status === "published" && !isPast(p));
     if (!rows.length) {
       notify("No hay publicaciones publicadas con estos filtros.");
       return;
     }
     silentMap = true;
-    const desktop = matchMedia("(min-width:681px)").matches;
     map.fitBounds(
       rows.map((p) => [p.lat, p.lng]),
-      {
-        paddingTopLeft: desktop
-          ? [$("feed").getBoundingClientRect().width + 72, 108]
-          : [36, 100],
-        paddingBottomRight: desktop
-          ? [88, 90]
-          : [36, Math.round(map.getSize().y * 0.55)],
-        maxZoom: 14,
-        animate: false,
-      },
+      { ...mapPadding(), maxZoom: 14, animate: false },
     );
     silentMap = false;
     $("search-area").hidden = true;
@@ -598,6 +902,7 @@
       sub,
       fact("pin", p.place || cityLabel(p.city), "post-location"),
       fact("clock", schedule(p), "post-date"),
+      badges(p),
     );
     if (p.image) {
       const img = el("img", "post-photo");
@@ -705,10 +1010,13 @@
     $("filters-apply").textContent = "Ver " + rows.length + " publicaciones";
     mapRows = rows;
     drawMarkers();
+    renderLegend();
     const body = $("feed-body");
     body.replaceChildren();
     if (tab === "communities") renderCommunities(body);
     else {
+      if (view === "explore" && !group && !$("search").value.trim())
+        renderHighlights(body);
       if (group) {
         const info = el("div", "community-summary");
         info.append(el("p", "", group.description));
@@ -762,6 +1070,56 @@
     footnote(body);
     updateProfileButton();
   }
+  // «Imperdibles»: destacadas y eventos de los próximos 7 días, lo más cercano primero.
+  function renderHighlights(body) {
+    const soon = (p) => {
+        const n = daysUntil(p);
+        return n !== null && n >= 0 && n <= 7;
+      },
+      picks = db.posts
+        .filter(
+          (p) =>
+            p.status === "published" &&
+            !isPast(p) &&
+            (p.featured || soon(p)) &&
+            matches(p),
+        )
+        .sort(
+          (a, b) =>
+            (daysUntil(a) ?? 99) - (daysUntil(b) ?? 99) ||
+            Number(b.featured) - Number(a.featured),
+        )
+        .slice(0, 8);
+    if (!picks.length) return;
+    const section = el("section", "highlights"),
+      head = el("div", "highlights-head"),
+      list = el("div", "highlights-list");
+    section.setAttribute("aria-labelledby", "highlights-title");
+    const h = el("h2", "", "Imperdibles");
+    h.id = "highlights-title";
+    head.append(h, el("span", "", "Destacados y lo que viene esta semana"));
+    picks.forEach((p) => {
+      const card = btn("", null, "highlight-card", () => {
+        focusMap(p);
+        openDetail(p.id);
+      });
+      card.style.setProperty("--pin", pinColor(p));
+      const top = el("span", "highlight-top");
+      top.append(mark(p.category), badges(p));
+      card.append(
+        top,
+        el("strong", "highlight-title", p.title),
+        el("span", "highlight-place", p.place || cityLabel(p.city)),
+      );
+      card.setAttribute(
+        "aria-label",
+        p.title + ". " + schedule(p) + ". Ver en el mapa",
+      );
+      list.append(card);
+    });
+    section.append(head, list);
+    body.append(section);
+  }
   function resetFilters() {
     Object.assign(filters, {
       city: "all",
@@ -769,6 +1127,7 @@
       date: "all",
       pace: "all",
       scope: "all",
+      price: "all",
       radius: 0,
       area: false,
     });
@@ -924,6 +1283,7 @@
       title,
       fact("pin", p.place || cityLabel(p.city), "post-location"),
       fact("clock", schedule(p), "post-date"),
+      badges(p),
       el("p", "detail-author", "Publicado por " + p.author),
     );
     if (p.status !== "published")
@@ -1209,7 +1569,7 @@
         : Date.now().toString(36) + Math.random().toString(36).slice(2))
     );
   }
-  function openComposer(post = null) {
+  function openComposer(post = null, at = null) {
     imageSequence++;
     $("post-submit").disabled = false;
     $("post-form").reset();
@@ -1236,8 +1596,13 @@
         $("post-community").append(new Option("p/" + c.name, c.id)),
       );
     $("post-community").value = post?.community || communityId || "";
-    $("post-lat").value = post?.lat ?? "";
-    $("post-lng").value = post?.lng ?? "";
+    $("post-lat").value = post?.lat ?? (at ? at.lat.toFixed(5) : "");
+    $("post-lng").value = post?.lng ?? (at ? at.lng.toFixed(5) : "");
+    if (at) $("post-city").value = nearestCity(at.lat, at.lng);
+    $("post-place").value = post?.placeText || "";
+    $("post-price-mode").value =
+      post?.price == null ? "unknown" : post.price === 0 ? "free" : "paid";
+    $("post-price").value = post?.price > 0 ? post.price : "";
     $("post-recurring").checked = Boolean(
       post?.allYear && post.kind !== "place",
     );
@@ -1260,6 +1625,7 @@
     }
     syncPostGroup();
     syncPostKind();
+    syncPrice();
     updateImagePreview();
     updateLocationText();
     $("post-dialog").showModal();
@@ -1276,6 +1642,11 @@
     $("post-date-label").hidden = habitual;
     $("post-date").required = !habitual;
     $("post-schedule-label").hidden = !habitual;
+  }
+  function syncPrice() {
+    const paid = $("post-price-mode").value === "paid";
+    $("post-price-label").hidden = !paid;
+    $("post-price").required = paid;
   }
   function updateLocationText() {
     $("post-location-text").textContent = $("post-lat").value
@@ -1353,6 +1724,7 @@
   $("post-community").onchange = syncPostGroup;
   $("post-kind").onchange = syncPostKind;
   $("post-recurring").onchange = syncPostKind;
+  $("post-price-mode").onchange = syncPrice;
   $("post-pick").onclick = () => {
     if (!map) {
       $("post-error").textContent =
@@ -1393,7 +1765,13 @@
       zone: $("post-city").value === "varas" ? "puerto-varas" : "puerto-montt",
       lat: Number($("post-lat").value),
       lng: Number($("post-lng").value),
-      place: cityLabel($("post-city").value),
+      place: $("post-place").value.trim(),
+      price:
+        $("post-price-mode").value === "free"
+          ? 0
+          : $("post-price-mode").value === "paid"
+            ? Number($("post-price").value)
+            : null,
       kind,
       all_year: kind === "place" || $("post-recurring").checked,
       pace: $("post-pace").value,
@@ -1696,7 +2074,16 @@
         ["all", "Cualquier fecha"],
         ["today", "Hoy"],
         ["weekend", "Este fin de semana"],
+        ["week", "Próximos 7 días"],
         ["permanent", "Lugares de encuentro"],
+      ],
+    ],
+    [
+      "price",
+      "Precio",
+      [
+        ["all", "Cualquier precio"],
+        ["free", "Solo gratis"],
       ],
     ],
     [
@@ -1815,6 +2202,7 @@
     }
   };
   $("map-fit").onclick = fitMap;
+  $("map-locate").onclick = locateUser;
   $("search-area").onclick = () => {
     filters.area = true;
     render();

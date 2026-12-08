@@ -1,4 +1,6 @@
+from datetime import timedelta
 from django.core.management.base import BaseCommand
+from django.utils import timezone
 from core.models import Actividad, Comunidad
 
 
@@ -18,6 +20,23 @@ class Command(BaseCommand):
         for title, category, zone, lat, lng, description, schedule, featured in rows:
             Actividad.objects.get_or_create(titulo=title, defaults=dict(categoria=category,zona=zone,latitud=lat,longitud=lng,descripcion=description,horario=schedule,todo_el_ano=True,destacado=featured,es_ejemplo=True))
         Actividad.objects.filter(titulo__in=[r[0] for r in rows], creado_por__isnull=True).update(es_ejemplo=True)
+        # Precios de ejemplo: 0 = gratis; sin valor = por confirmar.
+        prices = {'Paseo por la costanera': 0, 'Básquetbol en el barrio': 0, 'Encuentro de arte y oficios': 2000, 'Feria de productores locales': 0, 'Explora los senderos': 0}
+        for title, price in prices.items():
+            Actividad.objects.filter(titulo=title, es_ejemplo=True, precio__isnull=True).update(precio=price)
+        # Eventos con fecha relativa a hoy para revisar «Hoy», «Mañana» y «Faltan N días».
+        now = timezone.localtime().replace(minute=0, second=0, microsecond=0)
+        dated = [
+            ('Concierto al atardecer', 'Cultura', 'puerto-varas', -41.3165, -72.9855, 'Costanera de Puerto Varas', 0, 19, True, 'Música en vivo junto al lago. Evento ficticio de demostración.'),
+            ('Corrida familiar 5K', 'Deportes', 'puerto-montt', -41.4745, -72.9445, 'Costanera de Puerto Montt', 1, 10, False, 'Recorrido corto para todas las edades. Ejemplo ficticio, no es una convocatoria real.'),
+            ('Taller de cerámica', 'Cultura', 'puerto-montt', -41.4693, -72.9402, 'Centro de Puerto Montt', 4, 16, False, 'Una tarde para aprender lo básico del modelado. Actividad ficticia de demostración.'),
+        ]
+        for title, category, zone, lat, lng, place, days, hour, featured, description in dated:
+            when = (now + timedelta(days=days)).replace(hour=hour)
+            Actividad.objects.update_or_create(titulo=title, creado_por__isnull=True, es_ejemplo=True, defaults=dict(
+                categoria=category, zona=zone, latitud=lat, longitud=lng, lugar=place, descripcion=description,
+                todo_el_ano=False, fecha_hora=when, destacado=featured,
+                precio=None if title == 'Taller de cerámica' else (0 if days < 2 else 5000)))
         groups = [
             ('Deportes', 'Deportes', 'Encuentra con quién practicar, comparte encuentros deportivos y conversa sobre actividades en Puerto Montt y Puerto Varas.'),
             ('Arte y cultura', 'Cultura', 'Lectura, arte, talleres y encuentros para compartir lo que nos gusta.'),

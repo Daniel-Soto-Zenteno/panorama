@@ -2065,3 +2065,325 @@ strong {
 .post-date {
   font-variant-numeric: tabular-nums;
 }
+
+/* Mapa: pines por categoría, tarjeta emergente, leyenda e «Imperdibles». */
+.map-toolbar {
+  right: 292px;
+}
+@media (min-width: 681px) and (max-width: 900px) {
+  .map-toolbar {
+    right: 232px;
+  }
+}
+@media (max-width: 680px) {
+  .map-toolbar {
+    right: 12px;
+  }
+}
+.map-actions #map-locate {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.map-actions #map-locate[aria-pressed="true"] {
+  color: #1f6fb2;
+}
+.pin-compact {
+  color: var(--pin, var(--green));
+  outline-color: var(--pin, #8caa91);
+}
+.pin-symbol {
+  background: var(--pin, var(--green));
+}
+.pin-featured,
+.pin-compact,
+.pin-cluster {
+  position: relative;
+}
+.pin-compact:hover,
+.pin-featured:hover {
+  transform: scale(1.08);
+}
+.pin-compact,
+.pin-featured {
+  transition: transform 0.15s var(--ease);
+}
+/* Anillo pulsante para lo que ocurre hoy. */
+.is-today::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 999px;
+  border: 2px solid var(--pin, var(--green));
+  opacity: 0;
+  animation: pin-pulse 2s var(--ease) infinite;
+  pointer-events: none;
+}
+@keyframes pin-pulse {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-today::after {
+    animation: none;
+    opacity: 0.6;
+    transform: none;
+  }
+  .pin-compact,
+  .pin-featured {
+    transition: none;
+  }
+}
+.pin-user {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #1f6fb2;
+  border: 3px solid white;
+  box-shadow: 0 0 0 1px #1f6fb266, 0 2px 6px #0003;
+}
+.user-accuracy {
+  fill: #1f6fb2;
+  fill-opacity: 0.1;
+  stroke: #1f6fb2;
+  stroke-opacity: 0.35;
+  stroke-width: 1;
+}
+/* Tarjeta emergente del pin. */
+.pin-popup .leaflet-popup-content-wrapper {
+  border-radius: 14px;
+  box-shadow: 0 8px 24px #14251a26;
+}
+.pin-popup .leaflet-popup-content {
+  margin: 14px 16px;
+  font: inherit;
+  color: var(--ink);
+}
+.popup-card {
+  display: grid;
+  gap: 6px;
+}
+.popup-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--pin, var(--green));
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.popup-category::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pin, var(--green));
+}
+.popup-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.popup-coords {
+  margin: 0;
+  font-size: 12px;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.popup-fact {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.popup-fact svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.popup-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+.popup-route {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--green);
+  text-decoration: none;
+}
+.popup-route:hover {
+  text-decoration: underline;
+}
+.popup-route svg {
+  width: 14px;
+  height: 14px;
+}
+/* Etiquetas de fecha y precio. */
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.post .badges,
+.detail-body .badges {
+  margin: 6px 0 4px;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--surface);
+  color: var(--secondary);
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.badge.free {
+  background: #e7f2ea;
+  border-color: #b9d5c0;
+  color: var(--deep);
+}
+.badge.when.today {
+  background: #b4502c;
+  border-color: #b4502c;
+  color: white;
+}
+.badge.when.soon {
+  background: #fbf1e3;
+  border-color: #ebcfa6;
+  color: #7a4f0c;
+}
+.badge.when.past {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+/* Leyenda por categoría (clic para filtrar). */
+.map-legend {
+  pointer-events: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: calc(100vw - var(--panel) - 96px);
+}
+.pin-cluster.has-featured {
+  box-shadow: 0 0 0 3px #f2c14e, 0 2px 8px #19332330;
+}
+.highlights-list {
+  scrollbar-width: thin;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  background: none;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--secondary);
+  box-shadow: none;
+}
+.legend-item .legend-dot {
+  border: 0;
+}
+.legend-item[aria-pressed="true"] {
+  background: var(--soft);
+  border-color: #b5cbb8;
+  color: var(--ink);
+}
+.legend-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.map-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--secondary);
+  background: #ffffffd9;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+@media (max-width: 680px) {
+  .map-hint {
+    display: none;
+  }
+}
+/* «Imperdibles» en la parte superior de la lista. */
+.highlights {
+  margin: 0 0 20px;
+}
+.highlights-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.highlights-head h2 {
+  font-size: 16px;
+  margin: 0;
+}
+.highlights-head span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.highlights-list {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 6px;
+}
+.highlight-card {
+  flex: 0 0 200px;
+  scroll-snap-align: start;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  text-align: left;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--pin, var(--green));
+  background: white;
+  white-space: normal;
+}
+.highlight-card:hover {
+  border-color: var(--pin, var(--green));
+}
+.highlight-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.highlight-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.highlight-place {
+  font-size: 12px;
+  color: var(--secondary);
+}

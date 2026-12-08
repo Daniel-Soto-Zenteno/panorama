@@ -50,6 +50,8 @@ class Actividad(models.Model):
     ritmo = models.CharField(max_length=10, choices=[('active', 'Más movimiento'), ('calm', 'Algo tranquilo')], default='calm')
     tipo = models.CharField(max_length=10, choices=[('event', 'Actividad o evento'), ('place', 'Lugar de encuentro')], default='event')
     lugar = models.CharField(max_length=150, blank=True)
+    # Precio en pesos chilenos: None = por confirmar, 0 = gratis.
+    precio = models.PositiveIntegerField(null=True, blank=True)
     es_ejemplo = models.BooleanField(default=False)
     
     creado_por = models.ForeignKey(

@@ -18,6 +18,9 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from .models import Actividad, Comunidad, Conversacion, Perfil, Guardado, Reporte
 
 
+MAX_PRICE = 10_000_000
+
+
 def error(text, status=400):
     return JsonResponse({'error': text}, status=status)
 
@@ -127,7 +130,7 @@ def _serialize_actividad(act, user=None):
             'author': act.creado_por.username if act.creado_por else None,
             'author_name': display_name(act.creado_por), 'author_id': act.creado_por_id,
             'comments_count': act.comentarios.count(), 'pace': act.ritmo, 'place': act.lugar,
-            'kind': act.tipo, 'example': act.es_ejemplo, 'created_at': act.creado_en.isoformat(), 'can_edit': editable}
+            'kind': act.tipo, 'price': act.precio, 'example': act.es_ejemplo, 'created_at': act.creado_en.isoformat(), 'can_edit': editable}
 
 
 def update_post(act, data, user):
@@ -172,6 +175,12 @@ def update_post(act, data, user):
     if pace not in ('active', 'calm') or not isinstance(place, str) or len(place) > 150:
         raise ValueError('Ritmo o lugar no válido.')
     act.ritmo, act.lugar = pace, place.strip()
+    price = data.get('price', act.precio)
+    if price in (None, ''):
+        price = None
+    elif isinstance(price, bool) or not isinstance(price, (int, float)) or price != int(price) or not 0 <= price <= MAX_PRICE:
+        raise ValueError(f'El precio debe ser un número entero entre 0 y {MAX_PRICE}.')
+    act.precio = None if price is None else int(price)
     act.titulo, act.descripcion, act.horario = title.strip(), description.strip(), schedule.strip()
     act.categoria, act.zona, act.latitud, act.longitud = category, zone, lat, lng
     act.comunidad, act.todo_el_ano, act.fecha_hora = community, all_year, dt
