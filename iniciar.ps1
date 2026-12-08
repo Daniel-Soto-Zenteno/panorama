@@ -4,7 +4,13 @@ Set-Location -LiteralPath $PSScriptRoot
 $pythonPanorama = Join-Path $PSScriptRoot '.venv/Scripts/python.exe'
 if (-not (Test-Path -LiteralPath $pythonPanorama)) {
     py -3 -m venv .venv
-    if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el entorno. Instala Python 3.10 o superior.' }
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el entorno. Instala Python 3.12 o superior.' }
+}
+# Django 6.1 exige Python 3.12 o superior.
+& $pythonPanorama -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)'
+if ($LASTEXITCODE -ne 0) {
+    $version = & $pythonPanorama --version
+    throw "El entorno .venv usa $version y Panorama necesita Python 3.12 o superior. Instala una versión compatible, borra la carpeta .venv y vuelve a ejecutar este script."
 }
 & $pythonPanorama -m pip install -r requirements-local.txt
 if ($LASTEXITCODE -ne 0) { throw 'No se pudieron instalar las dependencias.' }
