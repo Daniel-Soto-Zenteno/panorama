@@ -6,7 +6,9 @@
 
 La suite usa bases y directorios temporales. No depende de los ejemplos del entorno local ni de cuentas predefinidas.
 
-Integración continua: `.github/workflows/ci.yml` ejecuta en cada push la suite con SQLite (Python 3.12 y 3.14) y con PostgreSQL 18, además de `makemigrations --check` y `node --check`. El flujo se validó como YAML, pero su primera ejecución en GitHub ocurre al subir la rama.
+Integración continua: `.github/workflows/ci.yml` ejecuta en cada push la suite con SQLite (Python 3.12 y 3.14) y con PostgreSQL 18, además de `makemigrations --check` y `node --check`. Ejecución en GitHub del commit `a10d259` (diciembre de 2026): las tres tareas pasaron (SQLite con Python 3.12, SQLite con Python 3.14 y PostgreSQL 18), https://github.com/Daniel-Soto-Zenteno/panorama/actions/runs/47962617799.
+
+La primera ejecución (`f1155e3`) falló solo con PostgreSQL: 5 pruebas de `test_connected.py` terminaban con «connection already closed». La causa estaba en la prueba, no en la aplicación: `response.close()` sobre un `FileResponse` emitía `request_finished` y `close_old_connections` cerraba la conexión de la transacción de prueba (en SQLite en memoria no tiene efecto). Se corrigió cerrando la respuesta sin esa señal y se verificó también contra un PostgreSQL 18 local antes de volver a subir.
 
 `manage.py check --deploy` con `DEBUG=False`: sin errores. Quedan solo las advertencias de HSTS (`SECURE_HSTS_INCLUDE_SUBDOMAINS`, `SECURE_HSTS_PRELOAD`), que dependen del dominio y se activan por variables de entorno.
 
@@ -29,6 +31,6 @@ Las cuentas, post, comentario, guardado, reporte y comunidad temporales se elimi
 
 ## Límites
 
-La base PostgreSQL se prueba en la integración continua (servicio PostgreSQL 18 efímero); no se probó contra la instancia del equipo. No se realizó despliegue público. La subida y privacidad de imágenes se probaron en el servidor; no se automatizó un selector de archivos con una fotografía real del usuario. El mapa depende de servicios externos y necesita internet.
+La suite completa pasa con PostgreSQL 18 en la integración continua (servicio efímero) y en una instalación local de desarrollo; no se probó contra un servidor PostgreSQL de producción. No se realizó despliegue público. La subida y privacidad de imágenes se probaron en el servidor; no se automatizó un selector de archivos con una fotografía real del usuario. El mapa depende de servicios externos y necesita internet.
 
 Para repetir: .venv/Scripts/python.exe backend/manage.py test core --settings=config.settings_local.
