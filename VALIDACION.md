@@ -2,11 +2,21 @@
 
 ## Automatizada
 
-17 pruebas de Django pasaron con SQLite. Se cubren sesión y rotación CSRF, registro y validación de contraseña, propuestas y moderación, comunidades, autoría, comentarios persistentes, perfiles por cuenta, guardados idempotentes y aislados, reportes exclusivos de moderador, validación de coordenadas y ritmo, actividades recurrentes y lugares de encuentro, imágenes válidas/inválidas y privacidad de imágenes pendientes. Se comprobó Django y que no haya cambios de modelos pendientes de migración. Sintaxis JavaScript verificada con Node.
+36 pruebas de Django pasan con SQLite (`config.settings_local`) y también con `config.settings` en modo producción (`DEBUG=False`, cookies seguras). Se cubren sesión y rotación CSRF, registro y validación de contraseña, propuestas y moderación, comunidades, autoría, comentarios persistentes, perfiles por cuenta, guardados idempotentes y aislados, reportes exclusivos de moderador, validación de coordenadas y ritmo, actividades recurrentes y lugares de encuentro, imágenes válidas/inválidas y privacidad de imágenes pendientes; precio de las publicaciones (gratis, con valor, por confirmar y valores inválidos) y datos de ejemplo con fecha (`test_map.py`); errores de la API en JSON, fallo de CSRF con reintento, límite de intentos de inicio de sesión por usuario y por IP, vencimiento del bloqueo y límite de registro (`test_hardening.py`). Se comprobó Django y que no haya cambios de modelos pendientes de migración. Sintaxis JavaScript verificada con Node.
 
 La suite usa bases y directorios temporales. No depende de los ejemplos del entorno local ni de cuentas predefinidas.
 
+Integración continua: `.github/workflows/ci.yml` ejecuta en cada push la suite con SQLite (Python 3.12 y 3.14) y con PostgreSQL 18, además de `makemigrations --check` y `node --check`. El flujo se validó como YAML, pero su primera ejecución en GitHub ocurre al subir la rama.
+
+`manage.py check --deploy` con `DEBUG=False`: sin errores. Quedan solo las advertencias de HSTS (`SECURE_HSTS_INCLUDE_SUBDOMAINS`, `SECURE_HSTS_PRELOAD`), que dependen del dominio y se activan por variables de entorno.
+
 ## Navegador
+
+### Mapa (diciembre de 2026)
+
+Con Chrome sin interfaz sobre una base temporal con `seed_design`: carga sin «Buscar en esta zona» visible; pines agrupados según su caja en pantalla; al tocar un grupo se acerca sin dejar pines bajo el panel; tarjeta emergente del pin con categoría, «Destacada», «Hoy», «Gratis», «Ver detalle» y «Cómo llegar»; leyenda que filtra por categoría (3 resultados en Deportes); filtros «Solo gratis» y «Próximos 7 días»; clic derecho → «Publicar en este punto» → formulario con coordenadas y ciudad; envío con precio y lugar guardado como pendiente (`price: 3000`). Vista móvil a 390 × 844 revisada. Sin errores de JavaScript.
+
+### Integración inicial
 
 1. Escritorio: registro, creación de propuesta con punto elegido en el mapa, edición de perfil, comentario y guardado persistidos. Evidencia REA ev_17eedb9d00bd0f3745985131236d19e9167ca8b6d4d20a5e6881c5d05248971e. Sin page-errors.
 2. Nueva sesión móvil a 390 × 844: acceso a la misma cuenta, recuperación del nombre visible, biografía, post, comentario y guardado; creación de comunidad pendiente. Evidencia ev_ac6ba6f8afc99d65325e6ed58d028e8ceb2de99e9585e8379835ae9b2b3ab228. Sin page-errors.
@@ -19,6 +29,6 @@ Las cuentas, post, comentario, guardado, reporte y comunidad temporales se elimi
 
 ## Límites
 
-La base PostgreSQL original está configurada pero no se probó una conexión a una instancia real. No se realizó despliegue público. La subida y privacidad de imágenes se probaron en el servidor; no se automatizó un selector de archivos con una fotografía real del usuario. El mapa depende de servicios externos y necesita internet.
+La base PostgreSQL se prueba en la integración continua (servicio PostgreSQL 18 efímero); no se probó contra la instancia del equipo. No se realizó despliegue público. La subida y privacidad de imágenes se probaron en el servidor; no se automatizó un selector de archivos con una fotografía real del usuario. El mapa depende de servicios externos y necesita internet.
 
 Para repetir: .venv/Scripts/python.exe backend/manage.py test core --settings=config.settings_local.

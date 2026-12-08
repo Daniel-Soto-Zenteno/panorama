@@ -10,7 +10,7 @@ Desde la carpeta del repositorio, en PowerShell:
 .\iniciar.ps1
 ```
 
-Abrir http://127.0.0.1:8011. Se necesita Python 3.10 o superior e internet para instalar dependencias y cargar el mapa. El entorno local usa SQLite y conserva los datos entre reinicios. No crea cuentas ni publicaciones por defecto.
+Abrir http://127.0.0.1:8011. Se necesita Python 3.12 o superior (lo exige Django 6.1) e internet para instalar dependencias y cargar el mapa. El entorno local usa SQLite y conserva los datos entre reinicios. No crea cuentas ni publicaciones por defecto.
 
 Para cargar ejemplos ficticios opcionales:
 
@@ -42,10 +42,14 @@ Después inicia sesión en la web. En Tu perfil → Revisar contenido puedes apr
 ## Funciones
 
 - Mapa de fondo y panel flotante, recogible y adaptable a teléfono.
-- Destacadas visibles desde lejos; publicaciones normales desde zoom 15.
+- Pines con el color de su categoría, agrupados cuando se tocarían en pantalla; anillo para los eventos de hoy. Los eventos pasados no se muestran en el mapa.
+- Tarjeta al tocar un pin con fecha, precio, «Ver detalle» y «Cómo llegar» (OpenStreetMap).
+- Leyenda por categoría con conteo, que filtra al pulsarla; «Cerca de mí» con la ubicación del navegador.
+- Publicar en un punto con clic derecho o manteniendo presionado el mapa.
+- «Imperdibles»: destacadas y eventos de los próximos 7 días. Etiquetas «Hoy», «Mañana», «Faltan N días», «Gratis» y precio.
 - Comunidades por intereses y publicaciones independientes.
 - Eventos con fecha, actividades recurrentes por horario y lugares de encuentro.
-- Filtros de ciudad, interés, fecha, ritmo activo/tranquilo, distancia y tipo de publicación.
+- Filtros de ciudad, interés, fecha (hoy, fin de semana, próximos 7 días), ritmo, precio (solo gratis), distancia y tipo de publicación.
 - Perfil, comentarios y guardados persistentes por cuenta.
 - Imagen opcional del autor; no hay fotos automáticas. Validación, reducción y conversión a JPEG en el servidor.
 - Reportes y revisión con permisos de moderador.
@@ -62,7 +66,7 @@ La configuración original sigue en config.settings. Copia .env.example a .env y
 .\.venv\Scripts\python.exe backend/manage.py runserver 127.0.0.1:8011 --settings=config.settings
 ```
 
-Las dependencias se unificaron en Django 5.2, la versión probada para esta integración. Las migraciones añaden campos y tablas; conservan Actividad, sus datos originales y el modo recurrente por horario. La ejecución se verificó con SQLite; no se dispuso de una instancia PostgreSQL para validarla aquí.
+Las dependencias usan Django 6.1.3; requirements-local.txt y backend/requirements.txt fijan las mismas versiones (el segundo agrega el driver de PostgreSQL). Las migraciones añaden campos y tablas; conservan Actividad, sus datos originales y el modo recurrente por horario. La integración continua (GitHub Actions) ejecuta todas las pruebas también contra PostgreSQL 18.
 
 ## Validar
 
@@ -71,7 +75,14 @@ Las dependencias se unificaron en Django 5.2, la versión probada para esta inte
 .\.venv\Scripts\python.exe backend/manage.py check --settings=config.settings_local
 ```
 
-17 pruebas de integración. Véase [VALIDACION.md](VALIDACION.md).
+36 pruebas de integración. Véase [VALIDACION.md](VALIDACION.md). En cada push, GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) las ejecuta con SQLite en Python 3.12 y 3.14 y con PostgreSQL 18, revisa que no falten migraciones y verifica la sintaxis del JavaScript.
+
+## Seguridad
+
+- Roles verificados en el servidor: solo el equipo moderador publica directo, destaca, aprueba o resuelve reportes.
+- Límite de intentos: 5 fallos de inicio de sesión por IP y usuario, o 20 por IP, bloquean 15 minutos (respuesta 429 con Retry-After). El registro admite 10 intentos por IP por hora. Con la caché por defecto el conteo es por proceso; con varios procesos conviene una caché compartida.
+- Errores de la API siempre en JSON, incluidos 404, 405 y fallos de CSRF. Si el token CSRF vence, la interfaz lo renueva y reintenta sola.
+- Producción: con DEBUG=False las cookies de sesión y CSRF solo viajan por HTTPS. La redirección a HTTPS, HSTS y los orígenes de confianza se activan con variables del .env (ver .env.example). `manage.py check --deploy` queda sin errores.
 
 ## Para continuar y elaborar el informe
 

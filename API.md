@@ -39,4 +39,12 @@ JPEG, PNG y WebP, hasta 5 MB y 25 megapíxeles. La imagen se normaliza y convier
 
 ## Errores
 
-400: datos inválidos. 401: falta sesión. 403: falta permiso o token CSRF. 404: contenido inexistente o no visible. Los errores de las vistas de la API incluyen error con un texto explicativo.
+Todo error bajo /api/ responde JSON con la forma `{"error": "texto explicativo"}`, también los que genera Django (ruta inexistente, método no permitido, CSRF). Lo garantiza `core.errors.ApiJsonErrorsMiddleware`; con DEBUG=True los errores 500 conservan la página de depuración.
+
+- 400: datos inválidos.
+- 401: falta sesión o credenciales incorrectas.
+- 403: falta permiso. Si el token CSRF falta o venció, la respuesta incluye `"code": "csrf"`: el cliente debe pedir un token nuevo en GET /api/csrf/ y reintentar.
+- 404: contenido inexistente, no visible o ruta desconocida.
+- 405: método no permitido; incluye el encabezado Allow.
+- 429: demasiados intentos en /api/login/ (5 fallos por IP y usuario o 20 por IP en 15 minutos) o /api/register/ (10 por IP en una hora). Incluye Retry-After en segundos.
+- 500: error del servidor.

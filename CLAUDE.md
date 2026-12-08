@@ -6,16 +6,17 @@
 - El objetivo es llevar la aplicación web a un estado funcional, estable, mantenible y listo para operar y presentarse de forma integral.
 
 ## 2. Arquitectura y Stack Tecnológico
-- **Backend:** Django 6.1.3, Python, `python-dotenv`, Pillow (procesamiento de imágenes), PostgreSQL (`psycopg2-binary`).
+- **Backend:** Django 6.1.3, Python 3.12 o superior (lo exige Django 6.1), `python-dotenv`, Pillow (procesamiento de imágenes), PostgreSQL (`psycopg2-binary`).
 - **Frontend:** SPA en JavaScript vanilla servida por Django. `index.html` carga **solo** Leaflet 1.9.4 (unpkg) y `js/panorama.js`, con `css/panorama.css`; ambos versionados con `?v={{ asset_version }}` (mtime calculado en la vista `home`).
 - **Estructura del repositorio (raíz de `panorama`):**
   - `backend/config/`: `settings.py` (PostgreSQL), `settings_local.py` (SQLite `design.sqlite3`, `DEBUG=True`, `SECRET_KEY` autogenerada en `.local-secret-key`), `urls.py` (`admin/` + `core.urls`), `wsgi.py`, `asgi.py`.
-  - `backend/core/`: `models.py`, `views.py`, `urls.py`, `admin.py`, migraciones `0001`–`0007`, comando `management/commands/seed_design.py` y pruebas (`tests.py`, `test_design.py`, `test_communities.py`, `test_connected.py`, `test_map.py`).
+  - `backend/core/`: `models.py`, `views.py`, `urls.py`, `admin.py`, `errors.py` (errores JSON de la API y vista de fallo CSRF), `throttle.py` (límite de intentos), migraciones `0001`–`0007`, comando `management/commands/seed_design.py` y pruebas (`tests.py`, `test_design.py`, `test_communities.py`, `test_connected.py`, `test_map.py`, `test_hardening.py`).
   - `backend/requirements.txt` (producción/PostgreSQL) y `requirements-local.txt` (desarrollo local con SQLite).
   - `frontend/`: `index.html`, `css/panorama.css`, `js/panorama.js`, `assets/icon.svg`.
   - Documentación: `README.md`, `API.md`, `DESIGN.md`, `INFORME_IMPLEMENTACION.md`, `VALIDACION.md`.
   - Scripts: `iniciar.ps1` (crea `.venv`, instala `requirements-local.txt`, migra y levanta `runserver` en `127.0.0.1:8011` con `config.settings_local`; `-ConEjemplos` ejecuta `seed_design`) e `iniciar-diseno.ps1` (atajo de `iniciar.ps1 -ConEjemplos`).
   - `.env` (local, excluido), `.env.example`, `.gitignore`.
+  - `.github/workflows/ci.yml`: GitHub Actions con pruebas en SQLite (Python 3.12 y 3.14) y PostgreSQL 18, `makemigrations --check` y `node --check`.
 - **Mapa (`panorama.js`):**
   - Pines con el color de su categoría (`CATEGORIES[...].color`).
   - Los pines se agrupan cuando sus cajas en pantalla se tocarían (las destacadas son etiquetas anchas).
@@ -44,15 +45,15 @@
 - `Reporte`: `actividad`, `autor`, `motivo` (60), `detalle` (500), `resuelto`, `creado_en`.
 
 ## 4. Endpoints y Contrato de la API (`core/urls.py` y `core/views.py`)
-Todas las respuestas son JSON; los errores tienen la forma `{"error": "..."}`. "Moderador" = `is_staff` o `is_superuser` (función `admin(user)`).
+Todas las respuestas son JSON; los errores tienen la forma `{"error": "..."}`, también los 404, 405 y CSRF que genera Django bajo `/api/` (`core.errors.ApiJsonErrorsMiddleware`). Un fallo de CSRF agrega `"code": "csrf"` y el cliente (`api()` en `panorama.js`) renueva el token y reintenta una vez. "Moderador" = `is_staff` o `is_superuser` (función `admin(user)`).
 
 **Visibilidad (`visible_posts`)**: el moderador ve todo; los demás ven publicaciones `published` sin comunidad o de comunidad aprobada, y un usuario autenticado además ve las suyas.
 
 - `GET /` -> `index.html`.
 - `GET /api/csrf/` -> `{"csrfToken": ...}`.
 - `GET /api/session/` -> `authenticated`, `username`, `user_id`, `display_name`, `bio`, `is_admin`.
-- `POST /api/login/` -> `400` JSON inválido, `401` credenciales inválidas; responde como `/api/session/`.
-- `POST /api/register/` -> crea usuario (validadores de contraseña de Django), inicia sesión; `400` si es inválido o el nombre ya existe.
+- `POST /api/login/` -> `400` JSON inválido, `401` credenciales inválidas, `429` con `Retry-After` tras 5 fallos por IP y usuario o 20 por IP en 15 minutos; responde como `/api/session/`.
+- `POST /api/register/` -> crea usuario (validadores de contraseña de Django), inicia sesión; `400` si es inválido o el nombre ya existe; `429` tras 10 intentos por IP en una hora.
 - `POST /api/logout/`.
 - `GET /api/activities/` -> publicaciones visibles; filtros `?zone=` y `?category=` (ignora `"all"`).
 - `POST /api/activities/` -> cualquier usuario autenticado (`401` sin sesión, `400` datos inválidos, `201` al crear). Si no es moderador: `estado="pending"` y `destacado=False` forzados.
@@ -81,13 +82,16 @@ Todas las respuestas son JSON; los errores tienen la forma `{"error": "..."}`. "
   - `kind` en `event`/`place`; un `place` exige `all_year=True`. `pace` en `active`/`calm`; `place` ≤ 150.
   - `price`: `null` o entero (no booleano) entre 0 y `MAX_PRICE` (10.000.000); `0` = gratis.
   - Solo el moderador puede fijar `featured` y `status`.
-- CSRF y sesiones de Django en todos los endpoints de escritura (el token rota al iniciar sesión).
+- CSRF y sesiones de Django en todos los endpoints de escritura (el token rota al iniciar sesión). `CSRF_FAILURE_VIEW = "core.errors.csrf_failure"`.
+- Límite de intentos (`core/throttle.py`): usa la caché de Django y la IP de `REMOTE_ADDR` (no `X-Forwarded-For`). Con la caché por defecto el conteo es por proceso.
+- Producción: `SECURE_COOKIES` (por defecto `not DEBUG`) activa `SESSION_COOKIE_SECURE` y `CSRF_COOKIE_SECURE`; `SECURE_SSL_REDIRECT`, `SECURE_HSTS_SECONDS`, `SECURE_HSTS_INCLUDE_SUBDOMAINS` y `CSRF_TRUSTED_ORIGINS` se activan por `.env`. `settings_local.py` las desactiva (http local). `MAILERS` usa consola con `DEBUG` y SMTP en producción (`EMAIL_BACKEND`). `check --deploy` sin errores.
 - `settings.py`: `load_dotenv()` + lector manual de `backend/.env`; base PostgreSQL desde `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`; `LANGUAGE_CODE="es-cl"`, `TIME_ZONE="America/Santiago"`, `STATIC_URL="/static/"`, `STATICFILES_DIRS=[PROJECT_ROOT/"frontend"]`, `MEDIA_ROOT=BASE_DIR/"media"`, `SECURE_REFERRER_POLICY="strict-origin-when-cross-origin"`.
 - `.gitignore` excluye `.env`, `.env.*` (salvo `.env.example`), `.venv/`, `backend/media/`, `*.sqlite3` y `.local-secret-key`.
 
 ## 6. Desarrollo y Pruebas
 - Arranque rápido local (SQLite): `./iniciar.ps1` o `./iniciar.ps1 -ConEjemplos`. Este último carga 7 actividades ficticias habituales y 3 eventos ficticios con fecha relativa a hoy (hoy, mañana y en 4 días) y precios de ejemplo, todos con `es_ejemplo=True`. URL: `http://127.0.0.1:8011`.
-- Pruebas: `python backend/manage.py test core --settings=config.settings_local`.
+- Pruebas: `python backend/manage.py test core --settings=config.settings_local` (36 pruebas). GitHub Actions las corre en cada push, también contra PostgreSQL.
+- `iniciar.ps1` verifica que `.venv` use Python 3.12 o superior antes de instalar.
 - Dependencias: `requirements-local.txt` debe tener las mismas versiones fijadas que `backend/requirements.txt`, salvo `psycopg2-binary`. Si actualizas una, actualiza ambas. Guarda los dos archivos en UTF-8.
 
 ## 7. Historial de Problemas Resueltos
@@ -97,6 +101,7 @@ Todas las respuestas son JSON; los errores tienen la forma `{"error": "..."}`. "
 - Alineación de `all_year` (`default=False`), `schedule` y `date` entre modelo, endpoints y cliente.
 - Paso de catálogo solo-administrador a plataforma comunitaria con moderación, comunidades, comentarios, imágenes, perfiles, guardados y reportes (migraciones `0003`–`0006`).
 - Mapa inspirado en patrones de plancity.cl: colores y leyenda por categoría, etiquetas de fecha y precio, «Imperdibles», «Cerca de mí» y publicar desde un punto del mapa (migración `0007_actividad_precio`).
+- Endurecimiento: errores JSON en toda la API, renovación automática de CSRF, límite de intentos de inicio de sesión y registro, cookies seguras en producción, versión de Python corregida a 3.12+, límites de los formularios igualados con la API e integración continua.
 
 ## 8. Cómo Trabajar en el Proyecto
 - Mantén la coherencia con los modelos, el contrato JSON de la API y la estructura `backend/` + `frontend/`. Los cambios de interfaz van en `frontend/js/panorama.js` y `frontend/css/panorama.css`.
