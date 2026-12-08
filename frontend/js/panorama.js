@@ -120,7 +120,7 @@
   const CATEGORY_UI = Object.fromEntries(
     Object.entries(CATEGORY_API).map(([a, b]) => [b, a]),
   );
-  async function api(url, options = {}) {
+  async function api(url, options = {}, retried = false) {
     const headers = { ...options.headers };
     if (options.body && !(options.body instanceof FormData))
       headers["Content-Type"] = "application/json";
@@ -131,12 +131,24 @@
       }
       headers["X-CSRFToken"] = csrf;
     }
-    const response = await fetch(url, {
-      credentials: "same-origin",
-      ...options,
-      headers,
-    });
+    let response;
+    try {
+      response = await fetch(url, {
+        credentials: "same-origin",
+        ...options,
+        headers,
+      });
+    } catch {
+      throw new Error(
+        "No hay conexión con el servidor. Revisa tu internet y vuelve a intentarlo.",
+      );
+    }
     const data = await response.json().catch(() => ({}));
+    // Token CSRF vencido (por ejemplo, tras reiniciar el servidor): se renueva y se reintenta una vez.
+    if (response.status === 403 && data.code === "csrf" && !retried) {
+      csrf = "";
+      return api(url, options, true);
+    }
     if (!response.ok)
       throw new Error(
         data.error || "No se pudo completar la operación. Vuelve a intentarlo.",

@@ -17,6 +17,10 @@ for key in ('DB_NAME', 'DB_USER', 'DB_PASSWORD'):
 from .settings import *  # noqa: F403
 
 DEBUG = True
+# El entorno local corre sobre http: sin cookies seguras, redirección ni HSTS.
+SECURE_COOKIES = SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = False
+SECURE_SSL_REDIRECT = False
+SECURE_HSTS_SECONDS = 0
 DESIGN_PREVIEW = False
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'testserver']
 DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': BASE_DIR / 'design.sqlite3'}}

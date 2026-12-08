@@ -15,7 +15,9 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from . import throttle
 from .models import Actividad, Comunidad, Conversacion, Perfil, Guardado, Reporte
+from .throttle import client_ip
 
 
 MAX_PRICE = 10_000_000
@@ -70,6 +72,13 @@ def session_response(request):
                          'is_admin': bool(admin(user))})
 
 
+def too_many(seconds):
+    minutes = max(1, -(-seconds // 60))
+    response = error(f'Demasiados intentos. Espera {minutes} {"minuto" if minutes == 1 else "minutos"} y vuelve a intentarlo.', 429)
+    response['Retry-After'] = str(seconds)
+    return response
+
+
 @require_POST
 def login_view(request):
     try:
@@ -77,15 +86,28 @@ def login_view(request):
         username, password = str(data.get('username', '')).strip(), str(data.get('password', ''))
     except (ValueError, TypeError):
         return error('Solicitud inválida.')
+    ip = client_ip(request)
+    user_ident = f'{ip}|{username.lower()}'
+    wait = max(throttle.retry_after('login-user', user_ident), throttle.retry_after('login-ip', ip))
+    if wait:
+        return too_many(wait)
     user = authenticate(request, username=username, password=password)
     if user is None:
+        throttle.hit('login-user', user_ident)
+        throttle.hit('login-ip', ip)
         return error('Usuario o contraseña incorrectos.', 401)
+    throttle.reset('login-user', user_ident)
     login(request, user)
     return session_response(request)
 
 
 @require_POST
 def registro_view(request):
+    ip = client_ip(request)
+    wait = throttle.retry_after('register-ip', ip)
+    if wait:
+        return too_many(wait)
+    throttle.hit('register-ip', ip)
     try:
         data = body(request)
         username, password = str(data.get('username', '')).strip(), str(data.get('password', ''))

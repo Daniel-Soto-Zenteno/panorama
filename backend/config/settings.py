@@ -53,6 +53,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Antes de CSRF y del resto: así también convierte a JSON sus errores bajo /api/.
+    'core.errors.ApiJsonErrorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -140,10 +142,36 @@ STATICFILES_DIRS = [
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+# La app no envía correos hoy. En desarrollo se muestran en consola; en producción se usa SMTP
+# (configurable con EMAIL_BACKEND), porque el backend de consola no es válido para desplegar.
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': os.environ.get(
+            'EMAIL_BACKEND',
+            'django.core.mail.backends.console.EmailBackend' if DEBUG else 'django.core.mail.backends.smtp.EmailBackend',
+        ),
     },
 }
 
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+CSRF_FAILURE_VIEW = "core.errors.csrf_failure"
+
+
+def env_bool(name, default):
+    value = os.environ.get(name)
+    return default if value in (None, '') else value.lower() in ('true', '1', 'yes')
+
+
+# Producción (HTTPS): cookies solo por conexión segura. Por defecto se activan con DEBUG=False.
+# Para probar con DEBUG=False sobre http local, define SECURE_COOKIES=False en el .env.
+SECURE_COOKIES = env_bool('SECURE_COOKIES', not DEBUG)
+SESSION_COOKIE_SECURE = SECURE_COOKIES
+CSRF_COOKIE_SECURE = SECURE_COOKIES
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+SECURE_SSL_REDIRECT = env_bool('SECURE_SSL_REDIRECT', False)
+# HSTS desactivado salvo que se configure: actívalo solo cuando el dominio sirva siempre HTTPS.
+SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', '0') or 0)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', False)
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
