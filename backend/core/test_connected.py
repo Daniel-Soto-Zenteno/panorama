@@ -5,8 +5,23 @@ import tempfile
 from PIL import Image
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.signals import request_finished
+from django.db import close_old_connections
 from django.test import Client, TestCase, override_settings
 from .models import Actividad, Comunidad, Guardado, Perfil, Reporte
+
+
+def close_response(response):
+    """Cierra un FileResponse (libera el archivo en Windows) sin cerrar la conexión a la base.
+
+    response.close() emite request_finished y close_old_connections cerraría la conexión de la
+    transacción de prueba: en PostgreSQL rompe el resto de la prueba (en SQLite en memoria no se nota).
+    """
+    request_finished.disconnect(close_old_connections)
+    try:
+        response.close()
+    finally:
+        request_finished.connect(close_old_connections)
 
 
 class ConnectedAppTests(TestCase):
@@ -59,10 +74,10 @@ class ConnectedAppTests(TestCase):
             self.client.force_login(self.other)
             self.assertEqual(self.client.get(url).status_code,404)
             self.client.force_login(self.mod)
-            response=self.client.get(url);self.assertEqual(response.status_code,200);response.close()
+            response=self.client.get(url);self.assertEqual(response.status_code,200);close_response(response)
             self.request('patch',f'/api/activities/{self.post.id}/',{'status':'published'})
             response=Client().get(url);self.assertEqual(response.status_code,200)
-            self.assertEqual(response['Content-Type'],'image/jpeg');response.close()
+            self.assertEqual(response['Content-Type'],'image/jpeg');close_response(response)
             self.client.force_login(self.author)
             result=self.request('patch',f'/api/activities/{self.post.id}/',{'remove_image':True})
             self.assertIsNone(result.json()['activity']['image_url'])
