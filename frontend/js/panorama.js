@@ -36,6 +36,7 @@
     target:
       '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/>',
     route: '<path d="M3 11 21 3l-8 18-2-8-8-2Z"/>',
+    expand: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
     layers:
       '<path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
@@ -2341,10 +2342,22 @@
       notify(e.message);
     }
   }
+  // En pantallas táctiles no hay clic derecho: se explica una sola vez cómo publicar en un punto.
+  function showTouchHint() {
+    if (!map || !matchMedia("(pointer: coarse)").matches) return;
+    try {
+      if (localStorage.getItem("panorama.hint.longpress")) return;
+      localStorage.setItem("panorama.hint.longpress", "1");
+    } catch {
+      return;
+    }
+    notify("Consejo: mantén presionado el mapa para publicar en ese punto");
+  }
   async function start() {
     try {
       applySession(await api("/api/session/"));
       await loadData();
+      if (!location.hash.startsWith("#post=")) showTouchHint();
       if (location.hash.startsWith("#post=")) {
         const id = decodeURIComponent(location.hash.slice(6));
         if (db.posts.some((p) => p.id === id && visible(p)))

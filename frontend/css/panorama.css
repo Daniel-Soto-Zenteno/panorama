@@ -2387,3 +2387,74 @@ strong {
   font-size: 12px;
   color: var(--secondary);
 }
+
+/* Móvil: leyenda visible junto a los botones del mapa y contador sobre la hoja inferior. */
+@media (max-width: 680px) {
+  .map-actions #map-fit {
+    width: 36px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+  }
+  .map-actions #map-fit .button-label {
+    display: none;
+  }
+  .map-actions #map-locate {
+    width: 36px;
+    height: 36px;
+  }
+  /* Sus hijos se posicionan respecto del mapa (.explorer). */
+  .map-bottom {
+    position: static;
+  }
+  .map-legend {
+    display: flex;
+    position: absolute;
+    z-index: 650;
+    top: 60px;
+    left: 12px;
+    right: 104px;
+    max-width: none;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    gap: 6px;
+    padding: 0 0 4px;
+    background: none;
+    scrollbar-width: none;
+  }
+  .map-legend::-webkit-scrollbar {
+    display: none;
+  }
+  .legend-item {
+    flex: 0 0 auto;
+    height: 36px;
+    padding: 0 10px;
+    background: #fffffff2;
+    border-color: var(--border);
+    box-shadow: 0 2px 8px #14251a14;
+    font-size: 12px;
+  }
+  .legend-item[aria-pressed="true"] {
+    background: var(--soft);
+    border-color: #9fbea5;
+  }
+  /* Contador justo encima de la hoja de publicaciones (54 % de alto + 12 px de margen). */
+  .zoom-caption {
+    position: absolute;
+    z-index: 650;
+    left: 12px;
+    bottom: calc(max(54%, 280px) + 20px);
+    pointer-events: none;
+  }
+  .feed-collapsed .zoom-caption {
+    bottom: 92px;
+  }
+  body.picking .zoom-caption,
+  body.picking .map-legend {
+    display: none;
+  }
+  .search-area {
+    top: 108px;
+  }
+}

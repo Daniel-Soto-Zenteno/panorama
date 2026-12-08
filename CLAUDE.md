@@ -27,6 +27,7 @@
   - Clic derecho o mantener presionado en el mapa permite publicar en ese punto.
   - Sección «Imperdibles»: destacadas y eventos de los próximos 7 días.
   - Filtros «Próximos 7 días» y «Solo gratis».
+  - En móvil (`max-width: 680px`): la leyenda es una fila desplazable bajo los filtros; «Ver toda la zona» se muestra solo como icono; el texto de zoom queda sobre el panel inferior. En pantallas táctiles, el consejo de mantener presionado aparece una vez (`localStorage` `panorama.hint.longpress`).
 - **Archivos heredados no usados por `index.html`:** `frontend/js/main.js`, `frontend/js/map.js` y `frontend/css/styles.css`. No modificarlos pensando que afectan la interfaz actual.
 
 ## 3. Modelo de Datos (`core/models.py`)

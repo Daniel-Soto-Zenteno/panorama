@@ -16,7 +16,11 @@ La primera ejecución (`f1155e3`) falló solo con PostgreSQL: 5 pruebas de `test
 
 ### Mapa (diciembre de 2026)
 
-Con Chrome sin interfaz sobre una base temporal con `seed_design`: carga sin «Buscar en esta zona» visible; pines agrupados según su caja en pantalla; al tocar un grupo se acerca sin dejar pines bajo el panel; tarjeta emergente del pin con categoría, «Destacada», «Hoy», «Gratis», «Ver detalle» y «Cómo llegar»; leyenda que filtra por categoría (3 resultados en Deportes); filtros «Solo gratis» y «Próximos 7 días»; clic derecho → «Publicar en este punto» → formulario con coordenadas y ciudad; envío con precio y lugar guardado como pendiente (`price: 3000`). Vista móvil a 390 × 844 revisada. Sin errores de JavaScript.
+Con Chrome sin interfaz sobre una base temporal con `seed_design`: carga sin «Buscar en esta zona» visible; pines agrupados según su caja en pantalla; al tocar un grupo se acerca sin dejar pines bajo el panel; tarjeta emergente del pin con categoría, «Destacada», «Hoy», «Gratis», «Ver detalle» y «Cómo llegar»; leyenda que filtra por categoría (3 resultados en Deportes); filtros «Solo gratis» y «Próximos 7 días»; clic derecho → «Publicar en este punto» → formulario con coordenadas y ciudad; envío con precio y lugar guardado como pendiente (`price: 3000`). Sin errores de JavaScript.
+
+### Mapa en móvil (diciembre de 2026)
+
+Chrome sin interfaz a 390 × 844 con pantalla táctil emulada (`pointer: coarse`), perfil nuevo. La leyenda queda en una fila desplazable bajo los filtros, a la misma altura que «Ver toda la zona» (solo icono, con nombre accesible) y «Cerca de mí», y sin cruzarse con el panel inferior. El texto de zoom se mantiene sobre el panel, tanto abierto como plegado. Al tocar «Deportes» se muestran 3 resultados (`aria-pressed=true`). El consejo «mantén presionado el mapa para publicar» aparece solo en la primera visita. En escritorio, la leyenda y los botones del mapa siguen igual. Sin errores de JavaScript.
 
 ### Integración inicial
 
