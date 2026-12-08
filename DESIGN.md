@@ -11,11 +11,25 @@ El diseño del HTML independiente se integra en Django manteniendo la composici�
 - backend/core/views.py: autenticación, perfiles, contenido y permisos.
 - backend/core/models.py y migrations: persistencia.
 
+Leaflet 1.9.4 se carga desde unpkg con verificación de integridad (`integrity`): si el archivo servido cambia, el navegador lo rechaza. Al actualizar Leaflet hay que actualizar también los hashes en index.html.
+
 Las versiones previas de estilos y scripts no se cargan. Los archivos originales del compañero se conservan; no se sustituyen por una segunda aplicación de datos locales. La maqueta original sigue separada fuera de este repositorio.
 
 ## Comportamiento
 
-Comunidades por intereses y posts independientes. Se distinguen eventos con fecha, actividades recurrentes por horario y lugares de encuentro. La lista conserva resultados a cualquier zoom. En el mapa, las destacadas se muestran desde lejos y las demás desde zoom 15; los marcadores próximos se agrupan. Ver lugar centra y acerca. Buscar en esta zona limita al encuadre visible.
+Comunidades por intereses y posts independientes. Se distinguen eventos con fecha, actividades recurrentes por horario y lugares de encuentro. La lista conserva resultados a cualquier zoom. Ver lugar centra y acerca. Buscar en esta zona limita al encuadre visible.
+
+### Mapa
+
+- Todas las publicaciones visibles aparecen en el mapa, salvo los eventos que ya pasaron. Cada pin lleva el color de su categoría. Las destacadas son etiquetas con su título, para reconocerlas desde lejos.
+- Los pines se agrupan cuando sus cajas en pantalla se tocarían (hasta el zoom 17). Un grupo que incluye una destacada se marca; al tocarlo, el mapa se acerca sin dejar pines bajo el panel lateral.
+- Los eventos de hoy tienen un anillo que pulsa (sin animación si el sistema pide movimiento reducido). El texto sobre el mapa resume cuántos panoramas hay y cuántos son hoy.
+- Al tocar un pin se abre una tarjeta con categoría, etiquetas («Destacada», «Hoy», «Mañana», «Faltan N días», «Gratis», precio o «Precio por confirmar»), lugar, horario, «Ver detalle» y «Cómo llegar» (OpenStreetMap).
+- La leyenda muestra cada categoría con su conteo y filtra al pulsarla. «Imperdibles», al inicio de la lista, reúne las destacadas y los eventos de los próximos 7 días. Los filtros suman «Próximos 7 días» y «Solo gratis».
+- «Cerca de mí» usa la ubicación del navegador; desde ahí se mide el filtro de radio. «Ver toda la zona» encuadra todos los pines que dejan visibles los filtros.
+- Clic derecho, o mantener presionado en pantallas táctiles, sobre un punto del mapa abre «¿Pasa algo aquí?» con «Publicar en este punto»: el formulario llega con las coordenadas y la ciudad más cercana.
+- El formulario de publicación pide lugar (texto libre) y precio: por confirmar, gratis o con valor en pesos.
+- Móvil (hasta 680 px): la leyenda es una fila desplazable bajo los filtros, en la misma línea que «Ver toda la zona» (solo icono) y «Cerca de mí»; el texto del mapa queda sobre el panel inferior. La primera visita desde una pantalla táctil muestra una vez el consejo de mantener presionado para publicar.
 
 Las imágenes son opcionales y se muestran solo cuando el autor adjunta una. Los comentarios, perfiles, guardados y propuestas vienen del servidor. El acceso a la revisión es exclusivo de moderadores y se comprueba también en la API. RUT pendiente, sin asistencia ni votos.
 
