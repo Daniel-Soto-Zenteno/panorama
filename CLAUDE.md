@@ -7,14 +7,14 @@
 
 ## 2. Arquitectura y Stack Tecnológico
 - **Backend:** Django 6.1.3, Python 3.12 o superior (lo exige Django 6.1), `python-dotenv`, Pillow (procesamiento de imágenes), PostgreSQL (`psycopg2-binary`).
-- **Frontend:** SPA en JavaScript vanilla servida por Django. `index.html` carga **solo** Leaflet 1.9.4 (unpkg) y `js/panorama.js`, con `css/panorama.css`; ambos versionados con `?v={{ asset_version }}` (mtime calculado en la vista `home`).
+- **Frontend:** SPA en JavaScript vanilla servida por Django. `index.html` carga **solo** Leaflet 1.9.4 y la fuente DM Sans desde `frontend/vendor/` (sin CDN: la página funciona sin internet, salvo las teselas del mapa) y `js/panorama.js`, con `css/panorama.css`; ambos versionados con `?v={{ asset_version }}` (mtime calculado en la vista `home`).
 - **Estructura del repositorio (raíz de `panorama`):**
   - `backend/config/`: `settings.py` (PostgreSQL), `settings_local.py` (SQLite `design.sqlite3`, `DEBUG=True`, `SECRET_KEY` autogenerada en `.local-secret-key`), `urls.py` (`admin/` + `core.urls`), `wsgi.py`, `asgi.py`.
   - `backend/core/`: `models.py`, `views.py`, `urls.py`, `admin.py`, `errors.py` (errores JSON de la API y vista de fallo CSRF), `throttle.py` (límite de intentos), migraciones `0001`–`0007`, comando `management/commands/seed_design.py` y pruebas (`tests.py`, `test_design.py`, `test_communities.py`, `test_connected.py`, `test_map.py`, `test_hardening.py`, `test_e2e.py` con navegador).
   - `backend/requirements.txt` (producción/PostgreSQL), `requirements-local.txt` (desarrollo local con SQLite) y `requirements-e2e.txt` (lo local más Playwright, para las pruebas de interfaz).
-  - `frontend/`: `index.html`, `css/panorama.css`, `js/panorama.js`, `assets/icon.svg`.
+  - `frontend/`: `index.html`, `css/panorama.css`, `js/panorama.js`, `assets/icon.svg`, `vendor/` (Leaflet y DM Sans con sus licencias; origen y versiones en `vendor/README.md`).
   - Documentación: `README.md`, `API.md`, `DESIGN.md`, `INFORME_IMPLEMENTACION.md`, `VALIDACION.md`.
-  - Scripts: `iniciar.ps1` (crea `.venv`, instala `requirements-local.txt`, migra y levanta `runserver` en `127.0.0.1:8011` con `config.settings_local`; `-ConEjemplos` ejecuta `seed_design`) e `iniciar-diseno.ps1` (atajo de `iniciar.ps1 -ConEjemplos`).
+  - Scripts: `iniciar.ps1` (crea `.venv`, instala `requirements-local.txt`, migra y levanta `runserver` en `127.0.0.1:8011` con `config.settings_local`; `-ConEjemplos` ejecuta `seed_design`; `-Demo` recrea `backend/demo.sqlite3` y ejecuta `preparar_demo`) e `iniciar-diseno.ps1` (atajo de `iniciar.ps1 -ConEjemplos`).
   - `.env` (local, excluido), `.env.example`, `.gitignore`.
   - `.github/workflows/ci.yml`: GitHub Actions con pruebas en SQLite (Python 3.12 y 3.14), PostgreSQL 18 e interfaz con Chromium (`PANORAMA_E2E=1`), `makemigrations --check` y `node --check`.
 - **Mapa (`panorama.js`):**
@@ -91,8 +91,9 @@ Todas las respuestas son JSON; los errores tienen la forma `{"error": "..."}`, t
 
 ## 6. Desarrollo y Pruebas
 - Arranque rápido local (SQLite): `./iniciar.ps1` o `./iniciar.ps1 -ConEjemplos`. Este último carga 7 actividades ficticias habituales y 3 eventos ficticios con fecha relativa a hoy (hoy, mañana y en 4 días) y precios de ejemplo, todos con `es_ejemplo=True`. URL: `http://127.0.0.1:8011`.
-- Pruebas: `python backend/manage.py test core --settings=config.settings_local` (41 pruebas: 36 del servidor y 5 de interfaz). GitHub Actions las corre en cada push, también contra PostgreSQL.
-- Pruebas de interfaz (`core/test_e2e.py`, etiqueta `e2e`): Playwright sobre `StaticLiveServerTestCase` con los ejemplos de `seed_design`. Se omiten si Playwright no está instalado (`requirements-e2e.txt`). Usan Chromium de Playwright o, si falta, Google Chrome. El servidor de pruebas es de un solo hilo a propósito: con SQLite en memoria los hilos comparten conexión y se perdían sesiones. Si cambias textos, ids o flujos de la interfaz, actualiza estas pruebas. Cada prueba falla ante cualquier error de JavaScript.
+- Demostración: `./iniciar.ps1 -Demo` usa `PANORAMA_SQLITE=demo.sqlite3` (leída en `settings_local.py`), borra y recrea esa base y ejecuta `preparar_demo` (ejemplos + cuentas `moderadora`, `camila`, `tomas` con contraseña `Panorama-2026`, una propuesta, una comunidad y un reporte pendientes). `preparar_demo` solo corre con `DEBUG=True` y es repetible: devuelve cada caso a su estado inicial. Nunca debe correr contra una base real.
+- Pruebas: `python backend/manage.py test core --settings=config.settings_local` (46 pruebas: 40 del servidor y 6 de interfaz). GitHub Actions las corre en cada push, también contra PostgreSQL.
+- Pruebas de interfaz (`core/test_e2e.py`, etiqueta `e2e`): Playwright sobre `StaticLiveServerTestCase` con los ejemplos de `seed_design`. Se omiten si Playwright no está instalado (`requirements-e2e.txt`). Usan Chromium de Playwright o, si falta, Google Chrome. Bloquean todo pedido fuera del servidor de pruebas (fallan si la página pide algo a internet). El servidor de pruebas es de un solo hilo a propósito: con SQLite en memoria los hilos comparten conexión y se perdían sesiones. Si cambias textos, ids o flujos de la interfaz, actualiza estas pruebas. Cada prueba falla ante cualquier error de JavaScript.
 - `VALIDACION.md` relaciona cada criterio del proyecto con sus pruebas; mantenla al día al agregar pruebas.
 - `iniciar.ps1` verifica que `.venv` use Python 3.12 o superior antes de instalar.
 - Dependencias: `requirements-local.txt` debe tener las mismas versiones fijadas que `backend/requirements.txt`, salvo `psycopg2-binary`. Si actualizas una, actualiza ambas. Guarda los dos archivos en UTF-8.

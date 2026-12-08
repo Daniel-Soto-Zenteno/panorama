@@ -23,4 +23,6 @@ SECURE_SSL_REDIRECT = False
 SECURE_HSTS_SECONDS = 0
 DESIGN_PREVIEW = False
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'testserver']
-DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': BASE_DIR / 'design.sqlite3'}}
+# PANORAMA_SQLITE elige otro archivo dentro de backend/ (iniciar.ps1 -Demo usa demo.sqlite3).
+SQLITE_NAME = Path(os.environ.get('PANORAMA_SQLITE') or 'design.sqlite3').name
+DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': BASE_DIR / SQLITE_NAME}}

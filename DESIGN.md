@@ -11,7 +11,7 @@ El diseño del HTML independiente se integra en Django manteniendo la composici�
 - backend/core/views.py: autenticación, perfiles, contenido y permisos.
 - backend/core/models.py y migrations: persistencia.
 
-Leaflet 1.9.4 se carga desde unpkg con verificación de integridad (`integrity`): si el archivo servido cambia, el navegador lo rechaza. Al actualizar Leaflet hay que actualizar también los hashes en index.html.
+Leaflet 1.9.4 y la fuente DM Sans se sirven desde frontend/vendor/, no desde internet: la página funciona sin conexión y solo pierde el fondo del mapa. Origen, versiones, licencias y hashes en frontend/vendor/README.md.
 
 Las versiones previas de estilos y scripts no se cargan. Los archivos originales del compañero se conservan; no se sustituyen por una segunda aplicación de datos locales. La maqueta original sigue separada fuera de este repositorio.
 

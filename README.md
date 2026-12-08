@@ -10,13 +10,29 @@ Desde la carpeta del repositorio, en PowerShell:
 .\iniciar.ps1
 ```
 
-Abrir http://127.0.0.1:8011. Se necesita Python 3.12 o superior (lo exige Django 6.1) e internet para instalar dependencias y cargar el mapa. El entorno local usa SQLite y conserva los datos entre reinicios. No crea cuentas ni publicaciones por defecto.
+Abrir http://127.0.0.1:8011. Se necesita Python 3.12 o superior (lo exige Django 6.1) e internet para instalar las dependencias la primera vez. Después la página funciona sin conexión: Leaflet y la fuente vienen en `frontend/vendor/`; sin internet solo falta el fondo del mapa (las teselas de OpenStreetMap). El entorno local usa SQLite y conserva los datos entre reinicios. No crea cuentas ni publicaciones por defecto.
 
 Para cargar ejemplos ficticios opcionales:
 
 ```powershell
 .\iniciar.ps1 -ConEjemplos
 ```
+
+### Demostración
+
+```powershell
+.\iniciar.ps1 -Demo
+```
+
+Prepara una base aparte (`backend/demo.sqlite3`), **desde cero en cada arranque**, con los ejemplos y estas cuentas ficticias (contraseña `Panorama-2026`):
+
+| Usuario | Rol | Para mostrar |
+| --- | --- | --- |
+| `moderadora` | Moderadora | Revisar contenido: aprobar la propuesta «Taller de huerto urbano», la comunidad «Fotografía» y resolver un reporte |
+| `camila` | Cuenta común | Perfil, un guardado y la conversación de «Concierto al atardecer» |
+| `tomas` | Cuenta común | Autor de las propuestas pendientes |
+
+Tu base de trabajo (`design.sqlite3`) no se toca. Para volver al estado inicial después de un ensayo, detén el servidor y vuelve a ejecutar `.\iniciar.ps1 -Demo`. El comando `preparar_demo` solo corre con `DEBUG=True`, porque crea cuentas con una contraseña conocida.
 
 Si prefieres ejecutar los pasos manualmente:
 
@@ -75,11 +91,11 @@ Las dependencias usan Django 6.1.3; requirements-local.txt y backend/requirement
 .\.venv\Scripts\python.exe backend/manage.py check --settings=config.settings_local
 ```
 
-41 pruebas: 36 de integración del servidor y 5 de interfaz con navegador. Véase [VALIDACION.md](VALIDACION.md), que relaciona cada criterio del proyecto con sus pruebas. En cada push, GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) ejecuta la suite con SQLite en Python 3.12 y 3.14 y con PostgreSQL 18, corre las pruebas de interfaz con Chromium, revisa que no falten migraciones y verifica la sintaxis del JavaScript.
+46 pruebas: 40 de integración del servidor y 6 de interfaz con navegador. Véase [VALIDACION.md](VALIDACION.md), que relaciona cada criterio del proyecto con sus pruebas. En cada push, GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) ejecuta la suite con SQLite en Python 3.12 y 3.14 y con PostgreSQL 18, corre las pruebas de interfaz con Chromium, revisa que no falten migraciones y verifica la sintaxis del JavaScript.
 
 ### Pruebas de interfaz
 
-Recorren la aplicación en un navegador real (Playwright): mapa y leyenda, registro y publicación desde un punto del mapa, edición y borrado, moderación, errores de inicio de sesión y vista móvil. Usan una base temporal y necesitan internet para cargar Leaflet.
+Recorren la aplicación en un navegador real (Playwright): mapa y leyenda, registro y publicación desde un punto del mapa, edición y borrado, moderación, errores de inicio de sesión, vista móvil y las cuentas de la demostración. Usan una base temporal y bloquean todo pedido a internet, así que comprueban también que la página funciona sin conexión.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-e2e.txt

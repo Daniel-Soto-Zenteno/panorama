@@ -3,12 +3,15 @@
 Levantan el servidor de pruebas de Django con una base temporal y los ejemplos de
 `seed_design`, y recorren la aplicación como lo haría una persona: mapa y leyenda,
 registro y publicación desde un punto del mapa, edición y borrado, moderación,
-errores de inicio de sesión y vista móvil.
+errores de inicio de sesión, vista móvil y las cuentas de la demostración.
+
+Funcionan sin internet: Leaflet y la fuente se sirven desde frontend/vendor/ y la prueba bloquea
+todo pedido fuera del servidor local; las teselas del mapa se reemplazan por una imagen vacía.
+Así comprueban también que la página funciona sin conexión.
 
 Requieren `requirements-e2e.txt` y un navegador (`python -m playwright install chromium`
 o Google Chrome instalado). Sin Playwright se omiten; con PANORAMA_E2E=1 (como en la
-integración continua) su ausencia es un error. Leaflet se carga desde unpkg, por lo que
-necesitan internet; las teselas del mapa se reemplazan por una imagen vacía.
+integración continua) su ausencia es un error.
 
     python backend/manage.py test core.test_e2e --settings=config.settings_local
 """
@@ -23,7 +26,7 @@ from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.core.cache import cache
 from django.core.management import call_command
 from django.core.servers.basehttp import WSGIServer
-from django.test import tag
+from django.test import override_settings, tag
 from django.test.testcases import LiveServerThread, QuietWSGIRequestHandler
 from django.utils import timezone
 
@@ -103,12 +106,14 @@ class BrowserTests(StaticLiveServerTestCase):
         cache.clear()  # Límite de intentos: cada prueba parte de cero.
         call_command('seed_design', stdout=StringIO())
         self.errors = []
+        self.external = []
         self.contexts = []
 
     def tearDown(self):
         for context in self.contexts:
             context.close()
         self.assertEqual(self.errors, [], 'Errores de JavaScript en la página')
+        self.assertEqual(self.external, [], 'La página pidió recursos de internet')
 
     def open(self, mobile=False):
         options = dict(locale='es-CL', timezone_id='America/Santiago')
@@ -118,18 +123,28 @@ class BrowserTests(StaticLiveServerTestCase):
             options.update(viewport={'width': 1280, 'height': 800})
         context = self.browser.new_context(**options)
         self.contexts.append(context)
-        context.route('https://tile.openstreetmap.org/**',
-                      lambda route: route.fulfill(status=200, content_type='image/png', body=BLANK_TILE))
+        context.route('**/*', self.offline)
         page = context.new_page()
         page.on('pageerror', lambda e: self.errors.append(str(e)))
         page.goto(self.live_server_url + '/')
         expect(page.locator('#map-legend .legend-item')).to_have_count(4)
         return page
 
-    def login(self, page, username, then_profile=True):
+    def offline(self, route):
+        """Sin internet: solo responde el servidor de pruebas; las teselas del mapa, con una imagen vacía."""
+        url = route.request.url
+        if url.startswith(self.live_server_url):
+            route.continue_()
+        elif url.startswith('https://tile.openstreetmap.org/'):
+            route.fulfill(status=200, content_type='image/png', body=BLANK_TILE)
+        else:
+            self.external.append(url)
+            route.abort('internetdisconnected')
+
+    def login(self, page, username, then_profile=True, password=PASSWORD):
         page.locator('#open-profile').click()
         page.locator('#auth-username').fill(username)
-        page.locator('#auth-password').fill(PASSWORD)
+        page.locator('#auth-password').fill(password)
         page.locator('#auth-submit').click()
         if then_profile:
             expect(page.locator('#auth-error')).to_have_text('')
@@ -289,3 +304,28 @@ class BrowserTests(StaticLiveServerTestCase):
         page.reload()
         expect(page.locator('#map-legend .legend-item')).to_have_count(4)
         expect(page.locator('#toast')).to_be_hidden()
+
+    def test_demo_accounts_cover_the_presentation(self):
+        from .management.commands.preparar_demo import DEMO_PASSWORD, PENDING_COMMUNITY, PENDING_POST
+        with override_settings(DEBUG=True):
+            call_command('preparar_demo', stdout=StringIO())
+        page = self.open()
+        expect(page.locator('#feed-body')).not_to_contain_text(PENDING_POST)
+        self.login(page, 'moderadora', password=DEMO_PASSWORD)
+        expect(page.locator('#profile-content')).to_contain_text('Equipo Panorama')
+        page.get_by_role('button', name='Revisar contenido').click()
+        review = page.locator('#moderation-content')
+        expect(review).to_contain_text(PENDING_POST)
+        page.locator('[data-review="communities"]').click()
+        expect(review).to_contain_text(PENDING_COMMUNITY)
+        page.locator('[data-review="reports"]').click()
+        expect(review).to_contain_text('Información engañosa')
+        expect(review).to_contain_text('Una tarde entre libros')
+
+        # La cuenta común ve su guardado y la conversación de ejemplo.
+        page = self.open()
+        self.login(page, 'camila', password=DEMO_PASSWORD)
+        expect(page.locator('#profile-content')).to_contain_text('1Guardados')
+        page.keyboard.press('Escape')
+        page.locator('#feed-body .post-title', has_text='Concierto al atardecer').click()
+        expect(page.locator('#detail-body')).to_contain_text('¿Alguien sabe si conviene llevar silla?')

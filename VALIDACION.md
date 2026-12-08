@@ -9,11 +9,11 @@
 | 3. Validación y errores | `test_connected` (coordenadas, ritmo), `test_communities` (imágenes, contraseñas), `test_map` (precios inválidos), `test_hardening` (errores JSON 404/405/403/500); en navegador: `test_login_errors_are_explained_and_throttled` | API.md («Errores») |
 | 4. UX y diseño responsivo | En navegador: `test_mobile_legend_controls_and_touch_hint` y la ausencia de errores de JavaScript en todas las pruebas de interfaz | DESIGN.md, este documento («Navegador») |
 | 5. Reproducibilidad | Integración continua en cada push: SQLite (Python 3.12 y 3.14), PostgreSQL 18, interfaz con Chromium, `makemigrations --check`, `node --check` | README («Ejecutar en Windows»), `iniciar.ps1`, requirements fijados |
-| 6. Respaldo y pruebas verificables | 41 pruebas repetibles con bases temporales, sin cuentas ni datos predefinidos | Este documento, CLAUDE.md |
+| 6. Respaldo y pruebas verificables | 46 pruebas repetibles con bases temporales, sin cuentas ni datos predefinidos; `test_demo` (datos de la demostración, repetibles antes de cada ensayo) | Este documento, CLAUDE.md, README («Demostración») |
 
 ## Automatizada
 
-41 pruebas: 36 de integración del servidor y 5 de interfaz con navegador. Las 36 del servidor pasan con SQLite (`config.settings_local`) y también con `config.settings` en modo producción (`DEBUG=False`, cookies seguras). Se cubren sesión y rotación CSRF, registro y validación de contraseña, propuestas y moderación, comunidades, autoría, comentarios persistentes, perfiles por cuenta, guardados idempotentes y aislados, reportes exclusivos de moderador, validación de coordenadas y ritmo, actividades recurrentes y lugares de encuentro, imágenes válidas/inválidas y privacidad de imágenes pendientes; precio de las publicaciones (gratis, con valor, por confirmar y valores inválidos) y datos de ejemplo con fecha (`test_map.py`); errores de la API en JSON, fallo de CSRF con reintento, límite de intentos de inicio de sesión por usuario y por IP, vencimiento del bloqueo y límite de registro (`test_hardening.py`). Se comprobó Django y que no haya cambios de modelos pendientes de migración. Sintaxis JavaScript verificada con Node.
+46 pruebas: 40 de integración del servidor y 6 de interfaz con navegador. Las del servidor pasan con SQLite (`config.settings_local`) y, en la integración continua, con PostgreSQL 18 y `config.settings` en modo producción (`DEBUG=False`, cookies seguras). Se cubren sesión y rotación CSRF, registro y validación de contraseña, propuestas y moderación, comunidades, autoría, comentarios persistentes, perfiles por cuenta, guardados idempotentes y aislados, reportes exclusivos de moderador, validación de coordenadas y ritmo, actividades recurrentes y lugares de encuentro, imágenes válidas/inválidas y privacidad de imágenes pendientes; precio de las publicaciones (gratis, con valor, por confirmar y valores inválidos) y datos de ejemplo con fecha (`test_map.py`); errores de la API en JSON, fallo de CSRF con reintento, límite de intentos de inicio de sesión por usuario y por IP, vencimiento del bloqueo y límite de registro (`test_hardening.py`); cuentas y casos de la demostración, que solo se crean con `DEBUG=True` y vuelven a su estado inicial al repetir el comando (`test_demo.py`). Se comprobó Django y que no haya cambios de modelos pendientes de migración. Sintaxis JavaScript verificada con Node.
 
 Pruebas de interfaz (`test_e2e.py`, Playwright con Chromium): el servidor de pruebas de Django sirve la aplicación real sobre una base temporal con los ejemplos de `seed_design`, y un navegador sin interfaz la recorre:
 
@@ -22,10 +22,11 @@ Pruebas de interfaz (`test_e2e.py`, Playwright con Chromium): el servidor de pru
 3. Roles: una cuenta común no ve «Revisar contenido»; la moderadora aprueba una propuesta desde su panel y luego cualquier visitante la ve.
 4. Errores: la contraseña equivocada muestra «Usuario o contraseña incorrectos.» y el sexto intento muestra «Demasiados intentos…» (429) sin cerrar ni bloquear el formulario.
 5. Móvil (390 × 844, táctil): leyenda en la fila de los botones del mapa y sobre el panel, «Ver toda la zona» con nombre accesible, filtro por leyenda y consejo de mantener presionado solo en la primera visita.
+6. Demostración: con `preparar_demo`, la moderadora ve en su panel la propuesta, la comunidad y el reporte pendientes; la cuenta común ve su guardado y la conversación de ejemplo.
 
-Cada prueba falla si la página lanza un error de JavaScript. Las teselas de OpenStreetMap se reemplazan por una imagen vacía; Leaflet se carga desde unpkg, por lo que se necesita internet. El servidor de pruebas atiende una solicitud a la vez: con SQLite en memoria sus hilos compartirían una sola conexión, y las solicitudes en paralelo de la interfaz perdían la sesión de forma intermitente (problema del entorno de prueba, no de la aplicación). Tres ejecuciones seguidas pasaron, en unos 7 segundos cada una.
+Cada prueba falla si la página lanza un error de JavaScript o si pide algo a internet: solo responde el servidor de pruebas y las teselas de OpenStreetMap se reemplazan por una imagen vacía. Así se comprueba que la página funciona sin conexión (Leaflet y la fuente vienen en `frontend/vendor/`). El servidor de pruebas atiende una solicitud a la vez: con SQLite en memoria sus hilos compartirían una sola conexión, y las solicitudes en paralelo de la interfaz perdían la sesión de forma intermitente (problema del entorno de prueba, no de la aplicación). Tres ejecuciones seguidas pasaron, en unos 7 segundos cada una.
 
-Sin Playwright instalado, las 5 pruebas de interfaz se omiten y el resto de la suite pasa igual. En la integración continua (`PANORAMA_E2E=1`) su ausencia es un error.
+Sin Playwright instalado, las 6 pruebas de interfaz se omiten y el resto de la suite pasa igual. En la integración continua (`PANORAMA_E2E=1`) su ausencia es un error.
 
 La suite usa bases y directorios temporales. No depende de los ejemplos del entorno local ni de cuentas predefinidas.
 
@@ -58,6 +59,10 @@ Las cuentas, post, comentario, guardado, reporte y comunidad temporales se elimi
 
 ## Límites
 
-La suite completa pasa con PostgreSQL 18 en la integración continua (servicio efímero) y en una instalación local de desarrollo; no se probó contra un servidor PostgreSQL de producción. No se realizó despliegue público. La subida y privacidad de imágenes se probaron en el servidor; no se automatizó un selector de archivos con una fotografía real del usuario. El mapa depende de servicios externos y necesita internet.
+La suite completa pasa con PostgreSQL 18 en la integración continua (servicio efímero) y en una instalación local de desarrollo; no se probó contra un servidor PostgreSQL de producción. No se realizó despliegue público. La subida y privacidad de imágenes se probaron en el servidor; no se automatizó un selector de archivos con una fotografía real del usuario. Sin internet la página funciona, pero el mapa se ve sin fondo: las teselas vienen de OpenStreetMap. «Cómo llegar» abre OpenStreetMap y también necesita conexión.
+
+### Demostración sin internet (diciembre de 2026)
+
+`iniciar.ps1 -Demo` en Windows: base demo.sqlite3 creada desde cero, cuentas impresas en la consola y `design.sqlite3` sin cambios. La página no enlaza ningún recurso externo; Leaflet, su CSS y la fuente se sirven desde el proyecto (200). Inicio de sesión de `moderadora` con `is_admin: true` y una propuesta pendiente visible. En Chrome con todo pedido externo bloqueado: misma interfaz, fuente DM Sans cargada, pines, leyenda y lista; el mapa sin fondo; sin errores de JavaScript.
 
 Para repetir: .venv/Scripts/python.exe backend/manage.py test core --settings=config.settings_local. Para incluir las pruebas de interfaz, instala antes requirements-e2e.txt (ver README).
