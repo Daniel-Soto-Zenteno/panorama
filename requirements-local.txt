@@ -1,4 +1,8 @@
-Django>=5.2,<5.3
-python-dotenv>=1.0,<2
-Pillow>=11,<13
-tzdata
+# Desarrollo local con SQLite (config.settings_local).
+# Mismas versiones que backend/requirements.txt, sin el driver de PostgreSQL.
+asgiref==3.13.0
+Django==6.1.3
+pillow==13.0.0
+python-dotenv==1.2.4
+sqlparse==0.6.1
+tzdata==2026.6
