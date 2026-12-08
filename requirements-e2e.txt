@@ -1,0 +1,7 @@
+# Pruebas de interfaz con navegador (backend/core/test_e2e.py).
+# Instala lo de requirements-local.txt más Playwright. Luego descarga el navegador:
+#   python -m playwright install chromium
+# (si ya tienes Google Chrome instalado, las pruebas lo usan y este paso es opcional).
+-r requirements-local.txt
+greenlet==3.5.6
+playwright==1.65.3

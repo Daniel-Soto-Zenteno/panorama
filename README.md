@@ -75,7 +75,19 @@ Las dependencias usan Django 6.1.3; requirements-local.txt y backend/requirement
 .\.venv\Scripts\python.exe backend/manage.py check --settings=config.settings_local
 ```
 
-36 pruebas de integración. Véase [VALIDACION.md](VALIDACION.md). En cada push, GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) las ejecuta con SQLite en Python 3.12 y 3.14 y con PostgreSQL 18, revisa que no falten migraciones y verifica la sintaxis del JavaScript.
+41 pruebas: 36 de integración del servidor y 5 de interfaz con navegador. Véase [VALIDACION.md](VALIDACION.md), que relaciona cada criterio del proyecto con sus pruebas. En cada push, GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) ejecuta la suite con SQLite en Python 3.12 y 3.14 y con PostgreSQL 18, corre las pruebas de interfaz con Chromium, revisa que no falten migraciones y verifica la sintaxis del JavaScript.
+
+### Pruebas de interfaz
+
+Recorren la aplicación en un navegador real (Playwright): mapa y leyenda, registro y publicación desde un punto del mapa, edición y borrado, moderación, errores de inicio de sesión y vista móvil. Usan una base temporal y necesitan internet para cargar Leaflet.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-e2e.txt
+.\.venv\Scripts\python.exe -m playwright install chromium   # opcional si tienes Google Chrome
+.\.venv\Scripts\python.exe backend/manage.py test core.test_e2e --settings=config.settings_local
+```
+
+Sin Playwright instalado se omiten y el resto de la suite pasa igual.
 
 ## Seguridad
 

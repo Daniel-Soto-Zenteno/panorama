@@ -44,7 +44,7 @@ La lectura de contenido aprobado es pública. La escritura requiere sesión y pr
 
 Títulos, descripciones, perfiles, comentarios, categorías, ciudades, coordenadas, ritmo y estados se validan en el servidor. Las imágenes admiten JPG, PNG y WebP de hasta 5 MB y 25 megapíxeles; se normaliza la orientación, se reducen hasta 1800 px y se guardan como JPEG. Se sirven por una ruta que comprueba la visibilidad de la publicación, también cuando está pendiente. Editar contenido propio vuelve a enviarlo a revisión.
 
-Se utilizan las funciones de autenticación, contraseña y sesión de Django, no una implementación casera. Referencias técnicas: https://docs.djangoproject.com/en/5.2/topics/auth/default/ y https://docs.djangoproject.com/en/5.2/topics/http/file-uploads/.
+Se utilizan las funciones de autenticación, contraseña y sesión de Django, no una implementación casera. Referencias técnicas: https://docs.djangoproject.com/en/6.1/topics/auth/default/ y https://docs.djangoproject.com/en/6.1/topics/http/file-uploads/.
 
 ## Diseño y tecnología
 
@@ -54,6 +54,6 @@ El equipo indicó Scrum como metodología. No se agregan aquí duraciones, sprin
 
 ## Verificación y límites
 
-17 pruebas automatizadas pasaron con SQLite, junto con la comprobación de Django y la revisión de migraciones. Se probaron además registro, perfil, publicaciones, comentarios, guardados entre sesiones, moderación, comunidad nueva y reportes desde el navegador, en escritorio y móvil. Detalles en VALIDACION.md.
+41 pruebas automatizadas pasan: 36 de integración del servidor, con SQLite y con PostgreSQL 18, y 5 de interfaz que recorren la aplicación en un navegador real (mapa y leyenda, publicar desde un punto del mapa, editar y borrar, moderación, errores de inicio de sesión y vista móvil). GitHub Actions las ejecuta en cada push, junto con la comprobación de migraciones y de la sintaxis del JavaScript. Se probaron además a mano registro, perfil, publicaciones, comentarios, guardados entre sesiones, moderación, comunidad nueva y reportes, en escritorio y móvil. VALIDACION.md detalla las pruebas y relaciona cada criterio del proyecto con su evidencia.
 
-La autenticación por RUT sigue sin definición y no se implementó. No se incluyeron asistencia a eventos, pagos, chat privado ni votos. No se probó la conexión real a PostgreSQL ni se realizó despliegue público. Antes de desplegar se deben configurar dominio, HTTPS, SECRET_KEY, base, estáticos, almacenamiento, copias y parámetros de producción propios del entorno. El servidor de desarrollo no sustituye un despliegue.
+La autenticación por RUT sigue sin definición y no se implementó. No se incluyeron asistencia a eventos, pagos, chat privado ni votos. PostgreSQL 18 se probó en la integración continua y en una instalación local, no en un servidor de producción. No se realizó despliegue público. Antes de desplegar se deben configurar dominio, HTTPS, SECRET_KEY, base, estáticos, almacenamiento, copias y parámetros de producción propios del entorno. El servidor de desarrollo no sustituye un despliegue.

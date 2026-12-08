@@ -1,12 +1,35 @@
 # Validación de la integración
 
+## Criterios del proyecto y evidencia
+
+| Criterio | Pruebas automáticas | Documentación |
+| --- | --- | --- |
+| 1. Flujo de datos (CRUD, filtros, mapa) | `test_design` (CRUD de moderador y filtros por zona y categoría), `test_map` (precio), `test_connected` (actividades recurrentes y lugares); en navegador: `test_map_legend_filters_and_shows_pins` y `test_user_registers_publishes_from_map_edits_and_deletes` | README, API.md |
+| 2. Autenticación, roles y acceso | `test_design`, `test_communities`, `test_connected` (autoría, moderación, perfiles, guardados y reportes por cuenta, CSRF), `test_hardening` (límite de intentos); en navegador: `test_moderator_approves_and_regular_user_cannot_review` | README («Seguridad»), INFORME_IMPLEMENTACION.md |
+| 3. Validación y errores | `test_connected` (coordenadas, ritmo), `test_communities` (imágenes, contraseñas), `test_map` (precios inválidos), `test_hardening` (errores JSON 404/405/403/500); en navegador: `test_login_errors_are_explained_and_throttled` | API.md («Errores») |
+| 4. UX y diseño responsivo | En navegador: `test_mobile_legend_controls_and_touch_hint` y la ausencia de errores de JavaScript en todas las pruebas de interfaz | DESIGN.md, este documento («Navegador») |
+| 5. Reproducibilidad | Integración continua en cada push: SQLite (Python 3.12 y 3.14), PostgreSQL 18, interfaz con Chromium, `makemigrations --check`, `node --check` | README («Ejecutar en Windows»), `iniciar.ps1`, requirements fijados |
+| 6. Respaldo y pruebas verificables | 41 pruebas repetibles con bases temporales, sin cuentas ni datos predefinidos | Este documento, CLAUDE.md |
+
 ## Automatizada
 
-36 pruebas de Django pasan con SQLite (`config.settings_local`) y también con `config.settings` en modo producción (`DEBUG=False`, cookies seguras). Se cubren sesión y rotación CSRF, registro y validación de contraseña, propuestas y moderación, comunidades, autoría, comentarios persistentes, perfiles por cuenta, guardados idempotentes y aislados, reportes exclusivos de moderador, validación de coordenadas y ritmo, actividades recurrentes y lugares de encuentro, imágenes válidas/inválidas y privacidad de imágenes pendientes; precio de las publicaciones (gratis, con valor, por confirmar y valores inválidos) y datos de ejemplo con fecha (`test_map.py`); errores de la API en JSON, fallo de CSRF con reintento, límite de intentos de inicio de sesión por usuario y por IP, vencimiento del bloqueo y límite de registro (`test_hardening.py`). Se comprobó Django y que no haya cambios de modelos pendientes de migración. Sintaxis JavaScript verificada con Node.
+41 pruebas: 36 de integración del servidor y 5 de interfaz con navegador. Las 36 del servidor pasan con SQLite (`config.settings_local`) y también con `config.settings` en modo producción (`DEBUG=False`, cookies seguras). Se cubren sesión y rotación CSRF, registro y validación de contraseña, propuestas y moderación, comunidades, autoría, comentarios persistentes, perfiles por cuenta, guardados idempotentes y aislados, reportes exclusivos de moderador, validación de coordenadas y ritmo, actividades recurrentes y lugares de encuentro, imágenes válidas/inválidas y privacidad de imágenes pendientes; precio de las publicaciones (gratis, con valor, por confirmar y valores inválidos) y datos de ejemplo con fecha (`test_map.py`); errores de la API en JSON, fallo de CSRF con reintento, límite de intentos de inicio de sesión por usuario y por IP, vencimiento del bloqueo y límite de registro (`test_hardening.py`). Se comprobó Django y que no haya cambios de modelos pendientes de migración. Sintaxis JavaScript verificada con Node.
+
+Pruebas de interfaz (`test_e2e.py`, Playwright con Chromium): el servidor de pruebas de Django sirve la aplicación real sobre una base temporal con los ejemplos de `seed_design`, y un navegador sin interfaz la recorre:
+
+1. Mapa: pines visibles; la leyenda «Deportes» deja 3 publicaciones y al pulsarla otra vez vuelve el total.
+2. Ciclo de una vecina: clic derecho en el mapa → «Publicar en este punto» → crear cuenta → formulario con las coordenadas del punto → envío con fecha, lugar y precio (queda pendiente, con sus datos en la base) → edición desde el detalle (vuelve a revisión) → eliminación confirmando el aviso.
+3. Roles: una cuenta común no ve «Revisar contenido»; la moderadora aprueba una propuesta desde su panel y luego cualquier visitante la ve.
+4. Errores: la contraseña equivocada muestra «Usuario o contraseña incorrectos.» y el sexto intento muestra «Demasiados intentos…» (429) sin cerrar ni bloquear el formulario.
+5. Móvil (390 × 844, táctil): leyenda en la fila de los botones del mapa y sobre el panel, «Ver toda la zona» con nombre accesible, filtro por leyenda y consejo de mantener presionado solo en la primera visita.
+
+Cada prueba falla si la página lanza un error de JavaScript. Las teselas de OpenStreetMap se reemplazan por una imagen vacía; Leaflet se carga desde unpkg, por lo que se necesita internet. El servidor de pruebas atiende una solicitud a la vez: con SQLite en memoria sus hilos compartirían una sola conexión, y las solicitudes en paralelo de la interfaz perdían la sesión de forma intermitente (problema del entorno de prueba, no de la aplicación). Tres ejecuciones seguidas pasaron, en unos 7 segundos cada una.
+
+Sin Playwright instalado, las 5 pruebas de interfaz se omiten y el resto de la suite pasa igual. En la integración continua (`PANORAMA_E2E=1`) su ausencia es un error.
 
 La suite usa bases y directorios temporales. No depende de los ejemplos del entorno local ni de cuentas predefinidas.
 
-Integración continua: `.github/workflows/ci.yml` ejecuta en cada push la suite con SQLite (Python 3.12 y 3.14) y con PostgreSQL 18, además de `makemigrations --check` y `node --check`. Ejecución en GitHub del commit `a10d259` (diciembre de 2026): las tres tareas pasaron (SQLite con Python 3.12, SQLite con Python 3.14 y PostgreSQL 18), https://github.com/Daniel-Soto-Zenteno/panorama/actions/runs/47962617799.
+Integración continua: `.github/workflows/ci.yml` ejecuta en cada push la suite con SQLite (Python 3.12 y 3.14) y con PostgreSQL 18, las pruebas de interfaz con Chromium, `makemigrations --check` y `node --check`. Ejecución en GitHub del commit `a10d259` (diciembre de 2026): las tres tareas pasaron (SQLite con Python 3.12, SQLite con Python 3.14 y PostgreSQL 18), https://github.com/Daniel-Soto-Zenteno/panorama/actions/runs/47962617799.
 
 La primera ejecución (`f1155e3`) falló solo con PostgreSQL: 5 pruebas de `test_connected.py` terminaban con «connection already closed». La causa estaba en la prueba, no en la aplicación: `response.close()` sobre un `FileResponse` emitía `request_finished` y `close_old_connections` cerraba la conexión de la transacción de prueba (en SQLite en memoria no tiene efecto). Se corrigió cerrando la respuesta sin esa señal y se verificó también contra un PostgreSQL 18 local antes de volver a subir.
 
@@ -37,4 +60,4 @@ Las cuentas, post, comentario, guardado, reporte y comunidad temporales se elimi
 
 La suite completa pasa con PostgreSQL 18 en la integración continua (servicio efímero) y en una instalación local de desarrollo; no se probó contra un servidor PostgreSQL de producción. No se realizó despliegue público. La subida y privacidad de imágenes se probaron en el servidor; no se automatizó un selector de archivos con una fotografía real del usuario. El mapa depende de servicios externos y necesita internet.
 
-Para repetir: .venv/Scripts/python.exe backend/manage.py test core --settings=config.settings_local.
+Para repetir: .venv/Scripts/python.exe backend/manage.py test core --settings=config.settings_local. Para incluir las pruebas de interfaz, instala antes requirements-e2e.txt (ver README).
